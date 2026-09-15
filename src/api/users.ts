@@ -97,6 +97,21 @@ export function useUnsuspendUserMutation() {
   });
 }
 
+/** Decision H: undo a self-delete within the window. 409 once it's not deleted. */
+export function restoreUser(id: string): Promise<AdminUserSummary> {
+  return apiRequest<AdminUserSummary>(`/admin/users/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+  });
+}
+
+export function useRestoreUserMutation() {
+  const invalidate = useInvalidateUser();
+  return useMutation({
+    mutationFn: (id: string) => restoreUser(id),
+    onSuccess: (_data, id) => invalidate(id),
+  });
+}
+
 /** Report subject → the person behind it (404 when the subject is gone). */
 export function resolveReportSubject(
   subjectType: ReportSubjectType,

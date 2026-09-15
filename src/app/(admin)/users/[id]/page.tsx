@@ -22,6 +22,7 @@ import { useParams } from 'next/navigation';
 
 import { useAdminUserDetailQuery } from '@/api/users';
 import { MediaGallery } from '@/components/users/MediaGallery';
+import { RestoreControls } from '@/components/users/RestoreControls';
 import { SuspensionControls } from '@/components/users/SuspensionControls';
 import type {
   AdminUserApplicationRow,
@@ -160,7 +161,7 @@ export default function UserDetailPage() {
             {user.suspendedAt && <Tag color="warning">suspended</Tag>}
           </Space>
         </Space>
-        <SuspensionControls user={user} />
+        {user.deletedAt ? <RestoreControls user={user} /> : <SuspensionControls user={user} />}
       </Space>
 
       <Row gutter={[16, 16]}>
