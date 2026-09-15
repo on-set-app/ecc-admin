@@ -1,0 +1,455 @@
+import { z } from 'zod';
+
+import {
+  DialectValues,
+  GenderValues,
+  PayStatusValues,
+  ProjectStatusValues,
+  ProjectTypeValues,
+  RoleAgeGroupValues,
+  TalentCategoryValues,
+} from '../enums';
+
+import { TalentCategoryField } from './category';
+import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
+
+// =============================================================================
+// Phase 2 — Projects & Roles DTOs.
+// -----------------------------------------------------------------------------
+// Convention follows verification.ts: Zod schema + z.infer type share the
+// same exported name. View shapes always serialize Date as ISO datetime
+// strings; nullable fields use .nullable() not .optional().
+// =============================================================================
+
+// Single-language fields. Whatever the producer types is what we store —
+// Arabic, English, or mixed. RN's Text auto-detects writing direction from
+// the rendered string, so no extra tagging is needed at the data layer.
+const Title = z.string().trim().min(2).max(120);
+const Description = z.string().trim().min(10).max(5000);
+const City = z.string().trim().min(1).max(80);
+const Governorate = z.string().trim().min(1).max(80);
+
+// ON-SET Phase 8 — the street address of the shoot.
+//
+// This is the one field on a project that is NOT public. City and governorate
+// are casting information ("can I get there?"); a street address is where a
+// named person will physically be on a known date, and publishing it on an
+// open feed is a safety problem, not a privacy preference. It is therefore
+// absent from every public and discovery read and revealed only to a talent
+// holding an ACCEPTED booking on the project — see the reveal note on
+// BookingRolePreview.addressLine.
+const AddressLine = z.string().trim().min(1).max(300);
+
+// =============================================================================
+// Cover image (ON-SET Phase 9).
+// -----------------------------------------------------------------------------
+// A cover is producer-uploaded and PUBLIC, so it needs review before anyone
+// sees it. It does not get a queue of its own: `coverKey` rides
+// UpdateProjectInput, which is DRAFT/REJECTED-only, so a cover can only be
+// set on a project that has not been approved yet — and the admin who
+// approves the project is looking at the cover when they do. Editing a
+// REJECTED project already bumps it back to DRAFT, so a swapped cover is
+// re-reviewed rather than slipped past. A PUBLISHED project's cover is
+// frozen for the same reason its roles are.
+//
+// The client hands back the KEY it was given, never a URL. The server is the
+// only thing that turns a key into a public URL, so no client can persist a
+// link to an object it did not upload through the presign it was granted.
+// =============================================================================
+export const PROJECT_COVER_KEY_SEGMENT = 'cover';
+
+export const CreateProjectCoverUrlInput = z.object({
+  contentType: z.enum(MEDIA_ALLOWED_IMAGE_TYPES),
+  sizeBytes: z.number().int().positive().max(MEDIA_MAX_IMAGE_BYTES),
+});
+export type CreateProjectCoverUrlInput = z.infer<typeof CreateProjectCoverUrlInput>;
+
+/**
+ * Deliberately has no `publicUrl` field, and must never gain one — the same
+ * rule the verification presign carries. A client that receives a public URL
+ * will store it; the only path from key to stored URL runs through the
+ * server, which is what makes the ownership check unbypassable.
+ */
+export const ProjectCoverUrlView = z.object({
+  key: z.string(),
+  uploadUrl: z.string().url(),
+  // The PUT must carry exactly the Content-Type the URL was signed for, or
+  // the object store rejects it. Handing the headers back means the client
+  // never has to reconstruct them and get it subtly wrong.
+  headers: z.record(z.string()),
+  expiresAt: z.string().datetime(),
+});
+export type ProjectCoverUrlView = z.infer<typeof ProjectCoverUrlView>;
+
+// =============================================================================
+// CreateProjectInput — opens a DRAFT.
+// Title + description required; shoot dates optional at create-time so
+// producers can scaffold a project before knowing the schedule. .refine
+// guarantees shootEnd >= shootStart when both are set.
+// =============================================================================
+export const CreateProjectInput = z
+  .object({
+    title: Title,
+    type: z.enum(ProjectTypeValues),
+    description: Description,
+    city: City,
+    governorate: Governorate,
+    addressLine: AddressLine.optional(),
+    shootStart: z.string().datetime().optional(),
+    shootEnd: z.string().datetime().optional(),
+    // ON-SET Phase 7 — applications close here. Optional; NULL = open until
+    // the producer closes the role by hand.
+    applyDeadline: z.string().datetime().optional(),
+  })
+  .refine(
+    (d) =>
+      d.shootStart === undefined ||
+      d.shootEnd === undefined ||
+      new Date(d.shootEnd).getTime() >= new Date(d.shootStart).getTime(),
+    { path: ['shootEnd'], message: 'shootEnd must be on or after shootStart' },
+  )
+  .refine(
+    (d) =>
+      d.applyDeadline === undefined ||
+      d.shootStart === undefined ||
+      new Date(d.applyDeadline).getTime() <= new Date(d.shootStart).getTime(),
+    {
+      path: ['applyDeadline'],
+      message: 'applyDeadline must be on or before shootStart',
+    },
+  );
+export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
+
+// =============================================================================
+// UpdateProjectInput — partial edits while DRAFT (or REJECTED → bumps to
+// DRAFT atomically). All fields optional; shootEnd >= shootStart constraint
+// applies when both are present in the same patch.
+// =============================================================================
+export const UpdateProjectInput = z
+  .object({
+    title: Title.optional(),
+    type: z.enum(ProjectTypeValues).optional(),
+    description: Description.optional(),
+    city: City.optional(),
+    governorate: Governorate.optional(),
+    addressLine: AddressLine.nullable().optional(),
+    // The key from POST /projects/:id/cover-url. Null clears the cover.
+    coverKey: z.string().trim().min(1).max(300).nullable().optional(),
+    shootStart: z.string().datetime().nullable().optional(),
+    shootEnd: z.string().datetime().nullable().optional(),
+    applyDeadline: z.string().datetime().nullable().optional(),
+  })
+  .refine(
+    (d) => {
+      const hasStart = d.shootStart !== undefined && d.shootStart !== null;
+      const hasEnd = d.shootEnd !== undefined && d.shootEnd !== null;
+      if (!hasStart || !hasEnd) return true;
+      return new Date(d.shootEnd as string).getTime() >= new Date(d.shootStart as string).getTime();
+    },
+    { path: ['shootEnd'], message: 'shootEnd must be on or after shootStart' },
+  )
+  .refine(
+    (d) => {
+      const hasDeadline = d.applyDeadline !== undefined && d.applyDeadline !== null;
+      const hasStart = d.shootStart !== undefined && d.shootStart !== null;
+      if (!hasDeadline || !hasStart) return true;
+      return (
+        new Date(d.applyDeadline as string).getTime() <=
+        new Date(d.shootStart as string).getTime()
+      );
+    },
+    {
+      path: ['applyDeadline'],
+      message: 'applyDeadline must be on or before shootStart',
+    },
+  );
+export type UpdateProjectInput = z.infer<typeof UpdateProjectInput>;
+
+// =============================================================================
+// ReopenApplicationsInput (ON-SET Phase 7) — bring back roles the deadline
+// cron auto-closed.
+// -----------------------------------------------------------------------------
+// A new deadline is REQUIRED, not optional. Reopening without moving the
+// date forward hands the roles straight back to the cron, which closes them
+// again within the hour — a "fixed it" that silently un-fixes itself is
+// worse than a rejection.
+// =============================================================================
+export const ReopenApplicationsInput = z.object({
+  applyDeadline: z.string().datetime(),
+});
+export type ReopenApplicationsInput = z.infer<typeof ReopenApplicationsInput>;
+
+// =============================================================================
+// ListMyProjectsQuery — producer-side scoped list. Status filter optional;
+// when omitted, returns every status.
+// =============================================================================
+export const ListMyProjectsQuery = z.object({
+  status: z.enum(ProjectStatusValues).optional(),
+});
+export type ListMyProjectsQuery = z.infer<typeof ListMyProjectsQuery>;
+
+// =============================================================================
+// ListProjectsAdminQuery — admin queue. Defaults to PENDING_REVIEW client-side.
+// =============================================================================
+export const ListProjectsAdminQuery = z.object({
+  status: z.enum(ProjectStatusValues).optional(),
+});
+export type ListProjectsAdminQuery = z.infer<typeof ListProjectsAdminQuery>;
+
+// =============================================================================
+// RejectProjectInput — admin must supply a reason so the producer knows
+// what to fix.
+// =============================================================================
+export const RejectProjectInput = z.object({
+  reason: z.string().trim().min(2).max(500),
+});
+export type RejectProjectInput = z.infer<typeof RejectProjectInput>;
+
+// =============================================================================
+// AddRoleInput — nested-create body. Used at POST /projects/:id/roles.
+// =============================================================================
+export const AddRoleInput = z
+  .object({
+    title: Title,
+    headcount: z.number().int().positive().max(99).default(1),
+    gender: z.enum(GenderValues).optional(),
+    ageMin: z.number().int().min(0).max(120).optional(),
+    ageMax: z.number().int().min(0).max(120).optional(),
+    // Accepts legacy values from shipped clients; stored canonical.
+    category: TalentCategoryField,
+    requiredSkills: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+    // ON-SET Phase 9 — the softer half of the ask. Neither list blocks an
+    // application; both rank. See shared/matching/skill-hits.ts.
+    preferredSkills: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+    // ON-SET Phase 9 — KID is rejected at the boundary until the kid-account
+    // work lands in Phase 10. Accepting it now would let a producer publish a
+    // casting call for minors that nothing downstream is built to protect.
+    ageGroup: z.literal('ADULT').optional(),
+    dialects: z.array(z.enum(DialectValues)).max(5).default([]),
+    payStatus: z.enum(PayStatusValues),
+    payAmountEgp: z.number().int().nonnegative().max(10_000_000).optional(),
+    description: Description,
+  })
+  .refine(
+    (d) => d.ageMin === undefined || d.ageMax === undefined || d.ageMin <= d.ageMax,
+    { path: ['ageMax'], message: 'ageMax must be on or after ageMin' },
+  )
+  .refine((d) => !d.requiredSkills.some((skill) => d.preferredSkills.includes(skill)), {
+    path: ['preferredSkills'],
+    // A skill in both lists is a producer contradicting themselves, and it
+    // would double-count in the ranking.
+    message: 'A skill cannot be both required and preferred',
+  })
+  .refine(
+    (d) => d.payStatus === 'PAID' || d.payAmountEgp === undefined,
+    { path: ['payAmountEgp'], message: 'payAmountEgp only applies when payStatus is PAID' },
+  );
+export type AddRoleInput = z.infer<typeof AddRoleInput>;
+
+// UpdateRoleInput is `AddRoleInput.partial()` minus the cross-field refinements
+// (Zod can't apply refines to partial schemas without re-stating them). We
+// re-state the key refines so updates can't smuggle invalid combinations
+// within a single patch. Cross-state checks (patch vs DB) live in the
+// service layer — see ProjectService.updateRole.
+export const UpdateRoleInput = z
+  .object({
+    title: Title.optional(),
+    headcount: z.number().int().positive().max(99).optional(),
+    gender: z.enum(GenderValues).nullable().optional(),
+    ageMin: z.number().int().min(0).max(120).nullable().optional(),
+    ageMax: z.number().int().min(0).max(120).nullable().optional(),
+    category: TalentCategoryField.optional(),
+    requiredSkills: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+    preferredSkills: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+    ageGroup: z.literal('ADULT').nullable().optional(),
+    dialects: z.array(z.enum(DialectValues)).max(5).optional(),
+    payStatus: z.enum(PayStatusValues).optional(),
+    payAmountEgp: z.number().int().nonnegative().max(10_000_000).nullable().optional(),
+    description: Description.optional(),
+  })
+  .refine(
+    (d) => {
+      if (d.ageMin === undefined || d.ageMin === null) return true;
+      if (d.ageMax === undefined || d.ageMax === null) return true;
+      return d.ageMin <= d.ageMax;
+    },
+    { path: ['ageMax'], message: 'ageMax must be on or after ageMin' },
+  )
+  // Within-patch skill-list consistency. A patch carrying only one of the two
+  // lists is checked against the stored row in ProjectService.updateRole —
+  // the same split the pay fields use.
+  .refine(
+    (d) => {
+      if (d.requiredSkills === undefined || d.preferredSkills === undefined) return true;
+      return !d.requiredSkills.some((skill) => d.preferredSkills!.includes(skill));
+    },
+    {
+      path: ['preferredSkills'],
+      message: 'A skill cannot be both required and preferred',
+    },
+  )
+  // Within-patch payStatus/payAmountEgp consistency. Both checks fire only
+  // when the relevant fields appear in the SAME patch — drift between patch
+  // and DB state is reconciled in ProjectService.updateRole.
+  .refine(
+    (d) => {
+      // If the patch flips payStatus to non-PAID, payAmountEgp in the same
+      // patch must be cleared (null) or omitted. Setting a positive amount
+      // alongside a non-PAID status is contradictory.
+      if (d.payStatus !== undefined && d.payStatus !== 'PAID') {
+        return d.payAmountEgp === undefined || d.payAmountEgp === null;
+      }
+      return true;
+    },
+    {
+      path: ['payAmountEgp'],
+      message: 'payAmountEgp must be cleared when payStatus is not PAID',
+    },
+  );
+export type UpdateRoleInput = z.infer<typeof UpdateRoleInput>;
+
+// =============================================================================
+// RoleView — what producer + (later) talent see for one role.
+// =============================================================================
+export const RoleView = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  title: z.string(),
+  headcount: z.number().int(),
+  gender: z.enum(GenderValues).nullable(),
+  ageMin: z.number().int().nullable(),
+  ageMax: z.number().int().nullable(),
+  // Deprecated scalar (= categories[0]) kept for shipped clients.
+  category: z.enum(TalentCategoryValues),
+  // ON-SET Phase 2: multi-category targeting — always canonical.
+  categories: z.array(z.enum(TalentCategoryValues)),
+  requiredSkills: z.array(z.string()),
+  // ON-SET Phase 9 — ranks below requiredSkills. Neither blocks an apply.
+  preferredSkills: z.array(z.string()),
+  // ON-SET Phase 9 — null on every role written before the composer, and on
+  // any role whose producer did not say. Only ADULT is writable until the
+  // kid-account work lands.
+  ageGroup: z.enum(RoleAgeGroupValues).nullable(),
+  dialects: z.array(z.enum(DialectValues)),
+  payStatus: z.enum(PayStatusValues),
+  payAmountEgp: z.number().int().nullable(),
+  description: z.string(),
+  closedAt: z.string().datetime().nullable(),
+  // ON-SET Phase 7 — set by the deadline cron alongside closedAt, and by
+  // nothing else. It is the marker that says "reopen may touch this row";
+  // a role a producer closed deliberately has closedAt but never this.
+  autoClosedAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+});
+export type RoleView = z.infer<typeof RoleView>;
+
+// =============================================================================
+// ProjectView — composite view used everywhere a project is read.
+// `roles` is included by default — producer dashboard and admin queue both
+// need it; talent feed (Phase 3) will read individual roles via /v1/roles.
+// =============================================================================
+export const ProjectView = z.object({
+  id: z.string(),
+  producerId: z.string(),
+  title: z.string(),
+  type: z.enum(ProjectTypeValues),
+  description: z.string(),
+  city: z.string(),
+  governorate: z.string(),
+  // ON-SET Phase 8. ProjectView is served to the owning producer and to
+  // admins only — both already know where their own shoot is — so it is
+  // unconditional HERE. The reveal rule governs the talent-facing views.
+  addressLine: z.string().nullable(),
+  // ON-SET Phase 9 — public once the project is. Null on every project that
+  // never got one, which is all of them before this phase.
+  coverUrl: z.string().url().nullable(),
+  shootStart: z.string().datetime().nullable(),
+  shootEnd: z.string().datetime().nullable(),
+  // ON-SET Phase 7 — null means applications never close on a timer.
+  applyDeadline: z.string().datetime().nullable(),
+  status: z.enum(ProjectStatusValues),
+  rolesFrozen: z.boolean(),
+  moderatedAt: z.string().datetime().nullable(),
+  moderatedBy: z.string().nullable(),
+  // ON-SET Phase 9 — when the producer wrapped this. Null on every status
+  // except CLOSED, and null on CLOSED rows that predate the column.
+  closedAt: z.string().datetime().nullable(),
+  // Reviewer-supplied reason on REJECTED. Mirrors the verification pattern.
+  rejectionReason: z.string().nullable(),
+  roles: z.array(RoleView),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+export type ProjectView = z.infer<typeof ProjectView>;
+
+// =============================================================================
+// ProjectStats (ON-SET Phase 9) — the producer dashboard's numbers.
+// -----------------------------------------------------------------------------
+// One shape serving two surfaces: the counts on the project cards in the
+// projects tab, and the tiles + per-role rows on a project's dashboard. They
+// are the same numbers, so they come from the same aggregate — a card that
+// says "12 applied" opening onto a dashboard that says 11 is the failure
+// this consolidation exists to prevent.
+// =============================================================================
+
+/**
+ * The applicant funnel, partitioned. Every live or dead application sits in
+ * exactly one of these, so they sum to the total ever received and can be
+ * added across roles without double-counting.
+ *
+ * The four map one-to-one onto the producer's applicant folders:
+ * to_review / shortlist / booked / no.
+ */
+export const FunnelCounts = z.object({
+  submitted: z.number().int(),
+  shortlisted: z.number().int(),
+  booked: z.number().int(),
+  /** The "No" folder — producer-rejected plus talent-withdrawn. */
+  rejected: z.number().int(),
+});
+export type FunnelCounts = z.infer<typeof FunnelCounts>;
+
+export const RoleStats = FunnelCounts.extend({
+  roleId: z.string(),
+  title: z.string(),
+  /**
+   * Live applications the producer has never acknowledged.
+   *
+   * Counts unseen, not "arrived recently": a producer who has not opened the
+   * role sees every applicant as new, which is true. Cleared by the explicit
+   * mark-seen call, never by a GET.
+   */
+  newCount: z.number().int(),
+  /** Live applications carrying a submitted self-tape. */
+  withTape: z.number().int(),
+});
+export type RoleStats = z.infer<typeof RoleStats>;
+
+export const ProjectStats = FunnelCounts.extend({
+  projectId: z.string(),
+  /** Sum of every role's newCount — what the project card badges. */
+  newCount: z.number().int(),
+  // Roles carrying no applications are still listed, with zeroes. An absent
+  // row would read on the dashboard as a role that does not exist.
+  roles: z.array(RoleStats),
+});
+export type ProjectStats = z.infer<typeof ProjectStats>;
+
+// =============================================================================
+// MarkApplicationsSeenInput — clears "N new".
+//
+// Its own POST rather than a side effect of reading the list: a GET that
+// writes cannot be retried, prefetched or cached, and the client is the only
+// thing that knows whether the applicants were actually put on screen.
+// =============================================================================
+export const MarkApplicationsSeenInput = z.object({
+  // Scope to one role, or omit for every role on the project.
+  roleId: z.string().trim().min(1).optional(),
+});
+export type MarkApplicationsSeenInput = z.infer<typeof MarkApplicationsSeenInput>;
+
+export const MarkApplicationsSeenResult = z.object({
+  /** How many rows this call actually stamped. Zero on a repeat — it is idempotent. */
+  marked: z.number().int(),
+});
+export type MarkApplicationsSeenResult = z.infer<typeof MarkApplicationsSeenResult>;

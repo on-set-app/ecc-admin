@@ -1,0 +1,652 @@
+export const UserRoleValues = ['TALENT', 'PRODUCER', 'ADMIN'] as const;
+export type UserRole = (typeof UserRoleValues)[number];
+export const Roles = {
+  TALENT: 'TALENT',
+  PRODUCER: 'PRODUCER',
+  ADMIN: 'ADMIN',
+} as const satisfies Record<string, UserRole>;
+
+export const GenderValues = ['MALE', 'FEMALE', 'OTHER'] as const;
+export type Gender = (typeof GenderValues)[number];
+
+export const VerificationStatusValues = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'] as const;
+export type VerificationStatus = (typeof VerificationStatusValues)[number];
+
+export const VerificationKindValues = [
+  'FILM_SYNDICATE',     // Egyptian Film Syndicate license
+  'COMMERCIAL_REGISTRY', // Egyptian Commercial Registry number / scan
+  'PORTFOLIO_URL',      // IMDb, company website, Behance, etc.
+  'REFERENCE',          // Referral by an existing verified producer
+  // ON-SET Phase 6 — talent identity. These two are the only kinds that
+  // put a government identity document in our storage, and the reason the
+  // private pipeline exists at all.
+  'NATIONAL_ID',
+  'PASSPORT',
+] as const;
+export type VerificationKind = (typeof VerificationKindValues)[number];
+
+// --- ON-SET Phase 6: verification kind taxonomy ------------------------------
+// Every kind answers "what evidence did the user hand us", and there are
+// exactly two answers. Getting this split wrong is how an identity document
+// ends up in a public URL column, so the taxonomy is data, not convention.
+
+/**
+ * Evidence is a link the user already publishes to the world — an IMDb page,
+ * a company site. Nothing is uploaded and nothing is ours to delete.
+ */
+export const VERIFICATION_LINK_KINDS = ['PORTFOLIO_URL', 'REFERENCE'] as const;
+
+/**
+ * Evidence is a scan we store privately, show to one reviewer, and destroy.
+ * These kinds must NEVER carry a `documentUrl`.
+ */
+export const VERIFICATION_DOCUMENT_KINDS = [
+  'FILM_SYNDICATE',
+  'COMMERCIAL_REGISTRY',
+  'NATIONAL_ID',
+  'PASSPORT',
+] as const;
+
+/** Kinds only a talent may file. */
+export const VERIFICATION_TALENT_KINDS = ['NATIONAL_ID', 'PASSPORT'] as const;
+
+/** Kinds only a producer may file. */
+export const VERIFICATION_PRODUCER_KINDS = [
+  'FILM_SYNDICATE',
+  'COMMERCIAL_REGISTRY',
+  'PORTFOLIO_URL',
+  'REFERENCE',
+] as const;
+
+/** Only the Egyptian national ID has a reverse side worth capturing. */
+export const VERIFICATION_TWO_SIDED_KINDS = ['NATIONAL_ID'] as const;
+
+export function isVerificationLinkKind(kind: VerificationKind): boolean {
+  return (VERIFICATION_LINK_KINDS as readonly string[]).includes(kind);
+}
+
+export function isVerificationTalentKind(kind: VerificationKind): boolean {
+  return (VERIFICATION_TALENT_KINDS as readonly string[]).includes(kind);
+}
+
+export function isVerificationTwoSidedKind(kind: VerificationKind): boolean {
+  return (VERIFICATION_TWO_SIDED_KINDS as readonly string[]).includes(kind);
+}
+
+export const ProjectStatusValues = [
+  'DRAFT',
+  'PENDING_REVIEW',
+  'PUBLISHED',
+  'CLOSED',
+  'REJECTED',
+] as const;
+export type ProjectStatus = (typeof ProjectStatusValues)[number];
+
+/**
+ * Named lookup for the same values. Mirrors `BookingStatuses` — every
+ * `=== 'PUBLISHED'` comparison in the codebase is a typo away from silently
+ * never matching, and tsc cannot catch a string literal.
+ */
+export const ProjectStatuses = {
+  DRAFT: 'DRAFT',
+  PENDING_REVIEW: 'PENDING_REVIEW',
+  PUBLISHED: 'PUBLISHED',
+  CLOSED: 'CLOSED',
+  REJECTED: 'REJECTED',
+} as const satisfies Record<string, ProjectStatus>;
+
+export const ApplicationStatusValues = [
+  'SUBMITTED',
+  'SHORTLISTED',
+  'REJECTED',
+  'BOOKED',
+  'WITHDRAWN',
+] as const;
+export type ApplicationStatus = (typeof ApplicationStatusValues)[number];
+
+/**
+ * Named lookup for the same values. There is no VIEWED — a Phase 8 smoke run
+ * lost a probe to that phantom, and a named map is how you find that out at
+ * compile time instead of from Postgres.
+ */
+export const ApplicationStatuses = {
+  SUBMITTED: 'SUBMITTED',
+  SHORTLISTED: 'SHORTLISTED',
+  REJECTED: 'REJECTED',
+  BOOKED: 'BOOKED',
+  WITHDRAWN: 'WITHDRAWN',
+} as const satisfies Record<string, ApplicationStatus>;
+
+// --- ON-SET Phase 2: canonical talent categories -----------------------------
+// The ON-SET taxonomy collapses the original eight categories to six.
+// These are the ONLY values the API emits and the only values new writes
+// may persist. The four legacy values below survive on old DB rows and in
+// shipped mobile clients, so every INPUT boundary must accept them and
+// coerce via coerceTalentCategory/normalizeTalentCategories — never add a
+// legacy value back to this list.
+export const TalentCategoryValues = [
+  'ACTOR',
+  'MODEL',
+  'EXTRA',
+  'CONTENT_CREATOR',
+  'VOICE_OVER',
+  'COMMERCIAL_TALENT',
+] as const;
+export type TalentCategory = (typeof TalentCategoryValues)[number];
+
+// Pre-ON-SET categories. Locked mapping (user decision 2026-08-02):
+// DANCER/SINGER → COMMERCIAL_TALENT, PRESENTER/PROMOTER → CONTENT_CREATOR;
+// the migration preserves the old identity as a skill tag (see
+// taxonomy/skills.ts LEGACY_CATEGORY_SKILL_TAGS).
+export const LegacyTalentCategoryValues = [
+  'DANCER',
+  'SINGER',
+  'PRESENTER',
+  'PROMOTER',
+] as const;
+export type LegacyTalentCategory = (typeof LegacyTalentCategoryValues)[number];
+
+export const LEGACY_TALENT_CATEGORY_MAP = {
+  DANCER: 'COMMERCIAL_TALENT',
+  SINGER: 'COMMERCIAL_TALENT',
+  PRESENTER: 'CONTENT_CREATOR',
+  PROMOTER: 'CONTENT_CREATOR',
+} as const satisfies Record<LegacyTalentCategory, TalentCategory>;
+
+// Union accepted at input boundaries (zod: z.enum(TalentCategoryInputValues)).
+export const TalentCategoryInputValues = [
+  ...TalentCategoryValues,
+  ...LegacyTalentCategoryValues,
+] as const;
+export type TalentCategoryInput = (typeof TalentCategoryInputValues)[number];
+
+export function coerceTalentCategory(
+  value: string,
+): TalentCategory | undefined {
+  if ((TalentCategoryValues as readonly string[]).includes(value)) {
+    return value as TalentCategory;
+  }
+  if ((LegacyTalentCategoryValues as readonly string[]).includes(value)) {
+    return LEGACY_TALENT_CATEGORY_MAP[value as LegacyTalentCategory];
+  }
+  return undefined;
+}
+
+/** Coerce + drop unknowns + dedupe, preserving first-seen order. */
+export function normalizeTalentCategories(
+  values: readonly string[],
+): TalentCategory[] {
+  const out: TalentCategory[] = [];
+  for (const value of values) {
+    const canonical = coerceTalentCategory(value);
+    if (canonical && !out.includes(canonical)) out.push(canonical);
+  }
+  return out;
+}
+
+export const DialectValues = ['EGYPTIAN', 'LEVANTINE', 'KHALEEJI', 'MSA', 'OTHER'] as const;
+export type Dialect = (typeof DialectValues)[number];
+
+export const ProjectTypeValues = [
+  'FILM',
+  'TV',
+  'COMMERCIAL',
+  'SOCIAL',
+  'EVENT',
+  'MUSIC_VIDEO',
+  'WEB',
+] as const;
+export type ProjectType = (typeof ProjectTypeValues)[number];
+
+// ON-SET Phase 7 adds BARTER (goods/services in lieu of cash — extremely
+// common on Egyptian commercial shoots). Every rule that keys off "is this
+// paid" already tests `!== 'PAID'`, so BARTER inherits the correct
+// behaviour: payAmountEgp must be null.
+export const PayStatusValues = ['PAID', 'UNPAID', 'DEFERRED', 'BARTER'] as const;
+export type PayStatus = (typeof PayStatusValues)[number];
+
+// ON-SET Phase 7 — discover feed ordering. MATCH ranks by role fit (see
+// shared/matching/role-match.ts); NEWEST is the original chronological feed.
+// There is deliberately no pay-ordered option: see the header of role-match.ts.
+export const DiscoverSortValues = ['MATCH', 'NEWEST'] as const;
+export type DiscoverSort = (typeof DiscoverSortValues)[number];
+
+export const ProfileVisibilityValues = ['PUBLIC', 'APPLICATIONS_ONLY', 'HIDDEN'] as const;
+export type ProfileVisibility = (typeof ProfileVisibilityValues)[number];
+
+export const LocationPrecisionValues = ['CITY', 'GOVERNORATE'] as const;
+export type LocationPrecision = (typeof LocationPrecisionValues)[number];
+
+export const MediaKindValues = ['IMAGE', 'VIDEO', 'AUDIO'] as const;
+export type MediaKind = (typeof MediaKindValues)[number];
+
+// Social platforms a talent may link on their public profile. Rendered as
+// an icon row; order of THIS array is the canonical display order offered
+// in the editor. Adding a platform requires: new value here, a host
+// allowlist entry in dto/talent.ts, an icon in the mobile social-icons
+// file, and the mobile enums mirror.
+export const SocialPlatformValues = [
+  'INSTAGRAM',
+  'TIKTOK',
+  'YOUTUBE',
+  'FACEBOOK',
+  'X',
+  'IMDB',
+  'WEBSITE',
+] as const;
+export type SocialPlatform = (typeof SocialPlatformValues)[number];
+
+// --- Sprint 5: Booking aggregate ---------------------------------------------
+// State machine documentation lives on the Prisma schema's Booking block;
+// the values are mirrored here so the DTO layer + mobile copy stay in sync
+// with Prisma. Adding a new status requires:
+//   1. add to enum BookingStatus in prisma/schema.prisma
+//   2. add to BookingStatusValues here
+//   3. mirror in ecc-mobile/src/shared/enums (manual sync)
+//   4. update isLegalBookingTransition + handlers in BookingService
+export const BookingStatusValues = [
+  'ISSUED',
+  'ACCEPTED',
+  'DECLINED',
+  'CANCELLED',
+  'COMPLETED',
+] as const;
+export type BookingStatus = (typeof BookingStatusValues)[number];
+
+export const BookingStatuses = {
+  ISSUED: 'ISSUED',
+  ACCEPTED: 'ACCEPTED',
+  DECLINED: 'DECLINED',
+  CANCELLED: 'CANCELLED',
+  COMPLETED: 'COMPLETED',
+} as const satisfies Record<string, BookingStatus>;
+
+export function isBookingStatus(value: unknown): value is BookingStatus {
+  return typeof value === 'string' && (BookingStatusValues as readonly string[]).includes(value);
+}
+
+// --- Sprint 5: Notification module -------------------------------------------
+// Each NotificationType string is a stable wire identifier — it ends up in
+// the database AND in mobile push payloads later (Sprint 6), so renames are
+// breaking changes. The pattern is `<DOMAIN>_<EVENT>` so the type alone
+// makes the source aggregate obvious without joining the subjectType column.
+export const NotificationTypeValues = [
+  'APPLICATION_SHORTLISTED',
+  'APPLICATION_REJECTED',
+  'APPLICATION_WITHDRAWN',
+  'BOOKING_ISSUED',
+  'BOOKING_ACCEPTED',
+  'BOOKING_DECLINED',
+  'BOOKING_CANCELLED',
+  'BOOKING_COMPLETED',
+  // Sprint 6: messaging — a single row collapses runs of consecutive
+  // messages from the same sender. The notification listener handles
+  // the dedup logic, but the wire enum is stable.
+  'MESSAGE_RECEIVED',
+  // Sprint 8: review received — counterparty submitted a rating on a
+  // completed booking shared by the recipient.
+  'REVIEW_RECEIVED',
+  // Sprint 10: producer invited talent to apply to a role.
+  'INVITE_RECEIVED',
+  // Sprint 10: a newly-published role matches the talent's categories.
+  'ROLE_MATCHED',
+  // Sprint 11: producer requested a self-tape from an applicant.
+  'TAPE_REQUESTED',
+  // Sprint 11: talent submitted the requested self-tape.
+  'TAPE_SUBMITTED',
+  // Sprint 11: talent declined the self-tape request.
+  'TAPE_DECLINED',
+  // Sprint 11: producer cancelled a pending self-tape request.
+  'TAPE_CANCELLED',
+  // ON-SET Phase 6: a human reviewer decided an identity/licence check.
+  'VERIFICATION_APPROVED',
+  'VERIFICATION_REJECTED',
+  // ON-SET Phase 7: a role the talent saved to drafts closes today.
+  'SAVED_ROLE_DEADLINE',
+  // ON-SET Phase 8: the scheduled-notification family. These are the only
+  // types written by a cron rather than by a user action, which is why each
+  // one needs a dedup stamp on the row it fires from — see the jobs in
+  // modules/schedule.
+  'SHOOT_REMINDER', // T-2 days before a confirmed shoot
+  'SHOOT_TODAY', // shoot-day morning, carries the address
+  'RATING_REMINDER', // nudge to review a counterparty after completion
+] as const;
+export type NotificationType = (typeof NotificationTypeValues)[number];
+
+export const NotificationTypes = {
+  ApplicationShortlisted: 'APPLICATION_SHORTLISTED',
+  ApplicationRejected: 'APPLICATION_REJECTED',
+  ApplicationWithdrawn: 'APPLICATION_WITHDRAWN',
+  BookingIssued: 'BOOKING_ISSUED',
+  BookingAccepted: 'BOOKING_ACCEPTED',
+  BookingDeclined: 'BOOKING_DECLINED',
+  BookingCancelled: 'BOOKING_CANCELLED',
+  BookingCompleted: 'BOOKING_COMPLETED',
+  MessageReceived: 'MESSAGE_RECEIVED',
+  ReviewReceived: 'REVIEW_RECEIVED',
+  InviteReceived: 'INVITE_RECEIVED',
+  RoleMatched: 'ROLE_MATCHED',
+  TapeRequested: 'TAPE_REQUESTED',
+  TapeSubmitted: 'TAPE_SUBMITTED',
+  TapeDeclined: 'TAPE_DECLINED',
+  TapeCancelled: 'TAPE_CANCELLED',
+  VerificationApproved: 'VERIFICATION_APPROVED',
+  VerificationRejected: 'VERIFICATION_REJECTED',
+  SavedRoleDeadline: 'SAVED_ROLE_DEADLINE',
+  ShootReminder: 'SHOOT_REMINDER',
+  ShootToday: 'SHOOT_TODAY',
+  RatingReminder: 'RATING_REMINDER',
+} as const satisfies Record<string, NotificationType>;
+
+// --- ON-SET Phase 8: notification priority -----------------------------------
+// How urgently a notification reaches the phone. Derived at WRITE time from
+// the event, never at read time — the row is the record of what we decided to
+// do, and re-deriving it later would let a tier change rewrite history.
+//
+//   INSTANT   push with sound, high-importance channel. Reserved for outcomes
+//             the user is waiting on: booking issued/accepted/declined,
+//             application decided, shoot today.
+//   STANDARD  push with the default sound. The safe default — anything the
+//             classifier does not explicitly recognise lands here.
+//   SILENT    bell row only, NO push. Ambient signal the user can find when
+//             they look, and which must never wake a phone.
+//
+// The default matters more than the tiers: mapping something to SILENT by
+// accident means a real result never reaches a phone, so `classifyPriority`
+// falls back to STANDARD and never to SILENT.
+export const NotificationPriorityValues = [
+  'INSTANT',
+  'STANDARD',
+  'SILENT',
+] as const;
+export type NotificationPriority = (typeof NotificationPriorityValues)[number];
+
+export const NotificationPriorities = {
+  Instant: 'INSTANT',
+  Standard: 'STANDARD',
+  Silent: 'SILENT',
+} as const satisfies Record<string, NotificationPriority>;
+
+// --- ON-SET Phase 8: schedule conflicts ---------------------------------------
+// What collided with a candidate shoot window.
+//   BOOKING      an ACCEPTED booking whose project window overlaps
+//   BLOCKED_DAY  a day the talent marked unavailable themselves
+export const ConflictKindValues = ['BOOKING', 'BLOCKED_DAY'] as const;
+export type ConflictKind = (typeof ConflictKindValues)[number];
+
+export const ConflictKinds = {
+  Booking: 'BOOKING',
+  BlockedDay: 'BLOCKED_DAY',
+} as const satisfies Record<string, ConflictKind>;
+
+/**
+ * The outcome of a conflict check — three states, not a boolean.
+ *
+ *   NONE     checked against a real window, nothing collides
+ *   CONFLICT checked, something collides (see `items`)
+ *   UNKNOWN  **could not check** — the project has no shoot dates
+ *
+ * UNKNOWN exists because most projects published before ON-SET Phase 8 have
+ * no `shootStart`, and a two-state check would report those as "no conflict".
+ * A green tick that actually means "we had nothing to compare" is the one
+ * failure mode of this feature that costs a talent a double-booked day.
+ */
+export const ConflictCheckValues = ['NONE', 'CONFLICT', 'UNKNOWN'] as const;
+export type ConflictCheck = (typeof ConflictCheckValues)[number];
+
+export const ConflictChecks = {
+  None: 'NONE',
+  Conflict: 'CONFLICT',
+  Unknown: 'UNKNOWN',
+} as const satisfies Record<string, ConflictCheck>;
+
+// Subject-type keys for the polymorphic `Notification.subjectType` column.
+// Kept narrow to prevent typos at write sites and to enable an exhaustive
+// switch over subject kinds when rendering deep-link routes.
+export const NotificationSubjectTypeValues = [
+  'application',
+  'booking',
+  'thread',
+  'review',
+  'invitation',
+  // ON-SET Phase 6 — identity / licence review decision.
+  'verification',
+  // ON-SET Phase 7 — a saved casting call (deep-links to the role detail).
+  'role',
+] as const;
+export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
+
+export const NotificationSubjectTypes = {
+  Application: 'application',
+  Booking: 'booking',
+  Thread: 'thread',
+  Review: 'review',
+  Invitation: 'invitation',
+  Verification: 'verification',
+  Role: 'role',
+} as const satisfies Record<string, NotificationSubjectType>;
+
+// --- Sprint 6: Messaging module ----------------------------------------------
+// MessageKind separates user-typed text from system-narrated booking events.
+// Mirror this in mobile shared/enums after every change.
+export const MessageKindValues = ['USER', 'SYSTEM'] as const;
+export type MessageKind = (typeof MessageKindValues)[number];
+
+export const MessageKinds = {
+  User: 'USER',
+  System: 'SYSTEM',
+} as const satisfies Record<string, MessageKind>;
+
+// Thread is a derived "open vs closed" state read off the closedAt column;
+// kept as named string union so the mobile UI can switch on it without
+// importing Date types into the wire model.
+export const ThreadStateValues = ['OPEN', 'CLOSED'] as const;
+export type ThreadState = (typeof ThreadStateValues)[number];
+
+// Anti-leakage classifier — what kind of disallowed content was detected
+// in a USER message body. Drives the sanitization label shown to the
+// sender ("we removed a phone number / email / external link").
+export const LeakageKindValues = ['PHONE', 'EMAIL', 'URL'] as const;
+export type LeakageKind = (typeof LeakageKindValues)[number];
+
+// --- Sprint 7: Push notifications --------------------------------------------
+// Mirror Prisma's DevicePlatform enum exactly. Used by both the wire DTO
+// for token registration and the PushService when filtering tokens.
+export const DevicePlatformValues = ['IOS', 'ANDROID', 'WEB'] as const;
+export type DevicePlatform = (typeof DevicePlatformValues)[number];
+
+export const DevicePlatforms = {
+  IOS: 'IOS',
+  ANDROID: 'ANDROID',
+  WEB: 'WEB',
+} as const satisfies Record<string, DevicePlatform>;
+
+// Expo Go vs standalone (EAS) build. Different APNs/FCM credentials are
+// used per build type; PushService chunks fan-out per buildType to
+// avoid silent delivery failures.
+export const DeviceBuildTypeValues = ['EXPO_GO', 'STANDALONE'] as const;
+export type DeviceBuildType = (typeof DeviceBuildTypeValues)[number];
+
+export const DeviceBuildTypes = {
+  ExpoGo: 'EXPO_GO',
+  Standalone: 'STANDALONE',
+} as const satisfies Record<string, DeviceBuildType>;
+
+// --- Sprint 8: Reviews + reputation ----------------------------------------
+// Direction tells you which side authored the review and which is its
+// subject. PRODUCER_RATES_TALENT → producer authored, talent is subject;
+// TALENT_RATES_PRODUCER → talent authored, producer is subject. Both
+// sides can review independently after a booking COMPLETES.
+export const RatingDirectionValues = [
+  'PRODUCER_RATES_TALENT',
+  'TALENT_RATES_PRODUCER',
+] as const;
+export type RatingDirection = (typeof RatingDirectionValues)[number];
+
+export const RatingDirections = {
+  ProducerRatesTalent: 'PRODUCER_RATES_TALENT',
+  TalentRatesProducer: 'TALENT_RATES_PRODUCER',
+} as const satisfies Record<string, RatingDirection>;
+
+// --- Sprint 10: Invite-to-apply ----------------------------------------------
+export const InvitationStatusValues = ['PENDING', 'ACCEPTED', 'DECLINED'] as const;
+export type InvitationStatus = (typeof InvitationStatusValues)[number];
+
+export const InvitationStatuses = {
+  Pending: 'PENDING',
+  Accepted: 'ACCEPTED',
+  Declined: 'DECLINED',
+} as const satisfies Record<string, InvitationStatus>;
+
+// --- Sprint 11: Self-tape requests --------------------------------------------
+// Mirror Prisma's TapeRequestStatus enum exactly. State machine:
+//   REQUESTED ──submit──▶ SUBMITTED   (talent uploaded + submitted the tape)
+//   REQUESTED ──decline─▶ DECLINED    (talent opted out, optional reason)
+//   REQUESTED ──cancel──▶ CANCELLED   (producer withdrew the request)
+// SUBMITTED / DECLINED / CANCELLED are terminal.
+export const TapeRequestStatusValues = [
+  'REQUESTED',
+  'SUBMITTED',
+  'DECLINED',
+  'CANCELLED',
+] as const;
+export type TapeRequestStatus = (typeof TapeRequestStatusValues)[number];
+
+export const TapeRequestStatuses = {
+  Requested: 'REQUESTED',
+  Submitted: 'SUBMITTED',
+  Declined: 'DECLINED',
+  Cancelled: 'CANCELLED',
+} as const satisfies Record<string, TapeRequestStatus>;
+
+// --- ON-SET Phase 2: conversation status ---------------------------------------
+// Denormalized inbox state stored on Thread and maintained exclusively by
+// MessagingListener on booking/application transitions — NEVER derived at
+// read time (the inbox list must stay a single index scan, no per-row
+// booking join).
+//   PENDING   — thread open, no accepted booking yet: anti-leakage redaction ON
+//   CONFIRMED — latest booking ACCEPTED: contact details may be exchanged
+//   ARCHIVED  — booking completed/cancelled or application terminal:
+//               thread is read-only (closedAt set)
+export const ConversationStatusValues = [
+  'PENDING',
+  'CONFIRMED',
+  'ARCHIVED',
+] as const;
+export type ConversationStatus = (typeof ConversationStatusValues)[number];
+
+export const ConversationStatuses = {
+  Pending: 'PENDING',
+  Confirmed: 'CONFIRMED',
+  Archived: 'ARCHIVED',
+} as const satisfies Record<string, ConversationStatus>;
+
+// --- ON-SET Phase 2: account types ---------------------------------------------
+// Finer-grained than UserRole: distinguishes adult talent, kid talent
+// (guardian-managed, Phase 10) and agent/client (producer-side). Backfilled
+// from UserRole + TalentProfile.isMinor; ADMIN users stay NULL.
+export const AccountTypeValues = [
+  'ADULT_TALENT',
+  'KID_TALENT',
+  'AGENT_CLIENT',
+] as const;
+export type AccountType = (typeof AccountTypeValues)[number];
+
+export const AccountTypes = {
+  AdultTalent: 'ADULT_TALENT',
+  KidTalent: 'KID_TALENT',
+  AgentClient: 'AGENT_CLIENT',
+} as const satisfies Record<string, AccountType>;
+
+// --- ON-SET Phase 2: typed gallery shots ---------------------------------------
+// Industry comp-card slot types. Existing assets backfill to OTHER; the
+// typed-slot upload UX arrives in Phase 4.
+export const ShotTypeValues = [
+  'HEADSHOT',
+  'FULL_BODY',
+  'PROFILE',
+  'THREE_QUARTER',
+  'DIGITALS',
+  'OTHER',
+] as const;
+export type ShotType = (typeof ShotTypeValues)[number];
+
+// --- ON-SET Phase 2: comp-card attribute enums ---------------------------------
+// Wire identifiers for the ~20 structured profile attributes from the
+// ON-SET prototype (dc-source.jsx OPTS). Display strings live in mobile
+// i18n — these values are stable API/DB identifiers, not copy.
+export const TravelReadinessValues = [
+  'OWN_GOVERNORATE',
+  'ALL_EGYPT',
+  'INTERNATIONAL',
+] as const;
+export type TravelReadiness = (typeof TravelReadinessValues)[number];
+
+export const ClothingSizeValues = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
+export type ClothingSize = (typeof ClothingSizeValues)[number];
+
+export const HairColorValues = ['BLACK', 'BROWN', 'BLONDE', 'RED', 'GREY'] as const;
+export type HairColor = (typeof HairColorValues)[number];
+
+export const HairTextureValues = ['STRAIGHT', 'WAVY', 'CURLY', 'COARSE'] as const;
+export type HairTexture = (typeof HairTextureValues)[number];
+
+export const HairLengthValues = ['SHORT', 'MEDIUM', 'LONG'] as const;
+export type HairLength = (typeof HairLengthValues)[number];
+
+export const EyeColorValues = ['BROWN', 'HAZEL', 'GREEN', 'BLUE', 'GREY'] as const;
+export type EyeColor = (typeof EyeColorValues)[number];
+
+export const EyewearValues = ['GLASSES', 'LENSES', 'NONE'] as const;
+export type Eyewear = (typeof EyewearValues)[number];
+
+export const BloodTypeValues = [
+  'A_POS',
+  'A_NEG',
+  'B_POS',
+  'B_NEG',
+  'AB_POS',
+  'AB_NEG',
+  'O_POS',
+  'O_NEG',
+] as const;
+export type BloodType = (typeof BloodTypeValues)[number];
+
+export const MaritalStatusValues = ['SINGLE', 'MARRIED', 'DIVORCED'] as const;
+export type MaritalStatus = (typeof MaritalStatusValues)[number];
+
+export const EducationLevelValues = [
+  'STUDENT',
+  'DIPLOMA',
+  'BACHELORS',
+  'POSTGRADUATE',
+] as const;
+export type EducationLevel = (typeof EducationLevelValues)[number];
+
+// ON-SET Phase 4: the prototype's spec grid shows skin tone but its hub
+// never collects it — this column closes that gap. Egyptian casting
+// register; display strings live in mobile i18n.
+export const SkinToneValues = ['FAIR', 'WHEAT', 'TAN', 'BROWN', 'DEEP'] as const;
+export type SkinTone = (typeof SkinToneValues)[number];
+
+// --- ON-SET Phase 2: role targeting --------------------------------------------
+// Adult vs kid casting split on roles. KID stays disabled in the composer
+// until kid accounts ship (Phase 10) but the column lands now.
+export const RoleAgeGroupValues = ['ADULT', 'KID'] as const;
+export type RoleAgeGroup = (typeof RoleAgeGroupValues)[number];
+
+/**
+ * KID is in the database and is deliberately NOT writable through any input
+ * schema until kid accounts ship (Phase 10). A casting call for minors that
+ * nothing downstream is built to protect is worse than none.
+ */
+export const RoleAgeGroups = {
+  ADULT: 'ADULT',
+  KID: 'KID',
+} as const satisfies Record<string, RoleAgeGroup>;
+
+// --- ON-SET Phase 2: legal consent ---------------------------------------------
+// Versioned consent records (UserConsent model). One row per acceptance —
+// re-accepting a new version appends, never updates.
+export const ConsentDocValues = ['TERMS', 'PRIVACY'] as const;
+export type ConsentDoc = (typeof ConsentDocValues)[number];

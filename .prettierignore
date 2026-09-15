@@ -1,0 +1,9 @@
+# Mirrored verbatim from ecc-backend/src/shared by `yarn sync:shared`.
+# Formatting them here would make the copies drift from their source and turn
+# every re-sync into a diff.
+src/shared/
+
+.next/
+node_modules/
+playwright-report/
+test-results/

@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ecc-admin — ON-SET Back-office
 
-## Getting Started
+Internal moderation & operations console for ON-SET. Next.js (App Router) +
+Ant Design + TanStack Query, talking **only** to `/v1/admin/**` on the
+`ecc-backend` API. Nothing here is shared with the mobile app.
 
-First, run the development server:
+Plan of record: `../.planning/admin-backoffice-MVP-plan.md`.
+
+## Run locally
+
+Prereqs: Node 20+, yarn 1.x, the backend running on `:3000` with a seeded dev
+admin (`cd ../ecc-backend && pnpm db:seed` — requires `SEED_ADMIN_PASSWORD` in
+its `.env`).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+yarn install
+cp .env.example .env.local      # NEXT_PUBLIC_ONSET_API_BASE_URL=http://localhost:3000/v1
+yarn dev                        # http://localhost:3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Dev sign-in: `admin@onset.dev` / the value of `SEED_ADMIN_PASSWORD`.
+Production admins are created with `pnpm admin:create` in the backend — there
+is no self-serve path.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> The env var is deliberately product-prefixed: a generic
+> `NEXT_PUBLIC_API_BASE_URL` exported by another project's shell profile would
+> win over `.env.local` and point this app at the wrong backend.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Script | What |
+|---|---|
+| `yarn dev` / `yarn build` / `yarn start` | Next on port 3001 |
+| `yarn test` | Vitest unit tests (`src/**/*.spec.ts(x)`) |
+| `yarn test:e2e` | Playwright smoke tests (`e2e/`) against the running stack, using system Chrome |
+| `yarn typecheck` / `yarn lint` / `yarn format` | tsc / ESLint / Prettier |
+| `yarn sync:shared` | Re-copy the shared contracts from `../ecc-backend/src/shared` (see below) |
 
-To learn more about Next.js, take a look at the following resources:
+## Layout
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/
+  app/                 routes: /login, and the (admin) group → /projects, /verifications, /reports
+  api/                 one hooks file per resource (auth.ts, projects.ts, …) — TanStack Query over apiRequest
+  components/layout/   Authentication (client gate) + AppShell (antd Layout, sidebar, header)
+  components/providers AppProviders: QueryClient, antd ConfigProvider (+dark mode), Toaster
+  lib/                 api.ts (fetch + Bearer + de-duplicated refresh-on-401 + ApiError), env.ts, queryClient.ts
+  stores/              zustand: session (TokenPair, localStorage), darkMode
+  shared/              VERBATIM mirror of the backend contracts — never edit by hand
+e2e/                   Playwright smoke tests
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Shared contracts
 
-## Deploy on Vercel
+`src/shared/**` is copied from `ecc-backend/src/shared` by `yarn sync:shared`
+(zod 3, same major as the backend, so files copy unchanged). Change the
+backend, re-run the sync. The list of mirrored files lives in
+`scripts/sync-shared.sh` — keep it to what `/v1/admin/**` actually uses.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Auth model
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Email + password → `POST /v1/admin/auth/login` → `TokenPair` (10-minute access,
+12-hour refresh, admin-only). The pair is kept in `localStorage`
+(`ecc-admin.session.v1`); `apiRequest` refreshes once on 401 via
+`/v1/admin/auth/refresh` (de-duplicated across concurrent calls) and clears
+the session if that fails. Sign-out calls `/v1/admin/auth/logout`, which
+revokes the whole refresh family server-side. `<Authentication>` is a
+client-side gate only — the API's `RolesGuard` is the real enforcement.

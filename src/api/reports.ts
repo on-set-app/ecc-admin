@@ -1,0 +1,73 @@
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { apiRequest } from '@/lib/api';
+import type {
+  ReportListResult,
+  ReportPriority,
+  ReportStatus,
+  ReportView,
+  ResolveReportInput,
+} from '@/shared';
+
+// /v1/admin/reports — the only cursor-paginated admin list ({ items, nextCursor }).
+// Server orders URGENT first, oldest first within a bucket.
+export const REPORT_PAGE_SIZE = 50;
+
+export interface ReportFilters {
+  status?: ReportStatus;
+  priority?: ReportPriority;
+}
+
+export const REPORT_QUERY_KEYS = {
+  all: ['admin', 'reports'] as const,
+  list: (filters: ReportFilters) =>
+    ['admin', 'reports', 'list', filters.status ?? 'all', filters.priority ?? 'all'] as const,
+};
+
+function buildQuery(filters: ReportFilters, cursor?: string): string {
+  const params = new URLSearchParams();
+  if (filters.status) params.set('status', filters.status);
+  if (filters.priority) params.set('priority', filters.priority);
+  if (cursor) params.set('cursor', cursor);
+  params.set('limit', String(REPORT_PAGE_SIZE));
+  return `?${params.toString()}`;
+}
+
+export function useAdminReportsQuery(filters: ReportFilters) {
+  return useInfiniteQuery({
+    queryKey: REPORT_QUERY_KEYS.list(filters),
+    queryFn: ({ pageParam }) =>
+      apiRequest<ReportListResult>(`/admin/reports${buildQuery(filters, pageParam)}`),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+function useInvalidateReports() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: REPORT_QUERY_KEYS.all });
+}
+
+/** OPEN → REVIEWING. Idempotent server-side. */
+export function useReviewReportMutation() {
+  const invalidate = useInvalidateReports();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<ReportView>(`/admin/reports/${encodeURIComponent(id)}/review`, {
+        method: 'POST',
+      }),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useResolveReportMutation() {
+  const invalidate = useInvalidateReports();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ResolveReportInput }) =>
+      apiRequest<ReportView>(`/admin/reports/${encodeURIComponent(id)}/resolve`, {
+        method: 'POST',
+        body: input,
+      }),
+    onSuccess: () => invalidate(),
+  });
+}
