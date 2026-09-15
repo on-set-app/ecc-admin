@@ -6,9 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 
 import { useLoginMutation } from '@/api/auth';
-import { ApiError } from '@/lib/api';
+import { loginErrorMessage } from '@/lib/loginErrors';
 import { safeNextPath } from '@/lib/navigation';
-import { ErrorCodes, type AdminLoginInput } from '@/shared';
+import type { AdminLoginInput } from '@/shared';
 
 function LoginForm() {
   const router = useRouter();
@@ -22,13 +22,7 @@ function LoginForm() {
       await loginMutation.mutateAsync(values);
       router.replace(safeNextPath(params.get('next')));
     } catch (e: unknown) {
-      if (e instanceof ApiError && e.code === ErrorCodes.ADMIN_INVALID_CREDENTIALS) {
-        setError('Invalid email or password.');
-      } else if (e instanceof ApiError && e.status === 429) {
-        setError('Too many attempts. Try again in a few minutes.');
-      } else {
-        setError('Could not sign in. Check the API is reachable and try again.');
-      }
+      setError(loginErrorMessage(e));
     }
   };
 
@@ -40,7 +34,9 @@ function LoginForm() {
       <Typography.Paragraph type="secondary" className="!mb-6">
         Sign in with your admin email and password.
       </Typography.Paragraph>
-      {error && <Alert type="error" showIcon title={error} className="!mb-4" />}
+      {error && (
+        <Alert type="error" showIcon title={error} className="!mb-4" data-testid="login-error" />
+      )}
       <Form<AdminLoginInput> layout="vertical" onFinish={onFinish} requiredMark={false}>
         <Form.Item
           name="email"
