@@ -30,6 +30,11 @@ import {
 import { resolveReportSubject } from '@/api/users';
 import { ApiError } from '@/lib/api';
 import {
+  isAlreadyResolved,
+  isTerminalReportStatus,
+  reportActionErrorMessage,
+} from '@/lib/reportErrors';
+import {
   ReportPriorityValues,
   ReportResolutionActionValues,
   ReportStatusValues,
@@ -57,13 +62,6 @@ const ACTION_LABELS: Record<ReportResolutionAction, string> = {
   RESOLVE_WARN: 'Resolve — warn the subject',
   RESOLVE_HIDE_SUBJECT: 'Resolve — hide the subject',
 };
-const OPEN_STATUSES: ReportStatus[] = ['OPEN', 'REVIEWING'];
-
-function errorMessage(e: unknown): string {
-  if (e instanceof ApiError && e.status === 409) return 'This report was already resolved.';
-  return e instanceof ApiError ? e.message : 'Request failed';
-}
-
 export default function ReportsPage() {
   const [filters, setFilters] = useState<ReportFilters>({ status: 'OPEN' });
   const [selected, setSelected] = useState<ReportView | null>(null);
@@ -131,7 +129,7 @@ export default function ReportsPage() {
       toast.error(
         e instanceof ApiError && e.status === 404
           ? 'The reported subject no longer exists.'
-          : errorMessage(e),
+          : reportActionErrorMessage(e),
       );
     } finally {
       setOpeningSubject(false);
@@ -144,10 +142,17 @@ export default function ReportsPage() {
       .promise(review.mutateAsync(selected.id), {
         loading: 'Marking…',
         success: 'Marked as reviewing',
-        error: errorMessage,
+        error: reportActionErrorMessage,
       })
       .then((updated) => setSelected(updated))
       .catch(() => undefined);
+  };
+
+  /** Re-read the just-resolved report from a fresh list page, if it's still there. */
+  const refetchSelected = async (id: string) => {
+    const refreshed = await list.refetch();
+    const fresh = refreshed.data?.pages.flatMap((p) => p.items).find((r) => r.id === id);
+    setSelected(fresh ?? null);
   };
 
   const onResolve = async () => {
@@ -160,14 +165,23 @@ export default function ReportsPage() {
       } catch {
         return;
       }
-      await toast
-        .promise(resolve.mutateAsync({ id: selected.id, input }), {
+      const reportId = selected.id;
+      try {
+        await toast.promise(resolve.mutateAsync({ id: reportId, input }), {
           loading: 'Resolving…',
           success: 'Report resolved',
-          error: errorMessage,
-        })
-        .then(close)
-        .catch(() => undefined);
+          error: reportActionErrorMessage,
+        });
+        close();
+      } catch (error: unknown) {
+        // Q1.8 (QA A-01) race: someone else resolved it between load and
+        // click. The toast above already named it; refetch so the drawer
+        // and queue drop back into sync instead of showing a stale draft.
+        if (isAlreadyResolved(error)) {
+          setResolveOpen(false);
+          await refetchSelected(reportId);
+        }
+      }
     } finally {
       submittingRef.current = false;
     }
@@ -245,7 +259,7 @@ export default function ReportsPage() {
                   Mark reviewing
                 </Button>
               )}
-              {OPEN_STATUSES.includes(selected.status) && (
+              {!isTerminalReportStatus(selected.status) && (
                 <Button
                   type="primary"
                   icon={<CheckOutlined />}
@@ -259,38 +273,47 @@ export default function ReportsPage() {
         }
       >
         {selected && (
-          <Descriptions size="small" column={1}>
-            <Descriptions.Item label="Priority">
-              <Tag color={PRIORITY_COLORS[selected.priority]}>{selected.priority}</Tag>
-              {selected.flagged && <Tag color="error">flagged</Tag>}
-            </Descriptions.Item>
-            <Descriptions.Item label="Status">
-              <Tag color={STATUS_COLORS[selected.status]}>{selected.status}</Tag>
-            </Descriptions.Item>
-            <Descriptions.Item label="Subject">
-              {selected.subjectType} ·{' '}
-              <Typography.Text copyable>{selected.subjectId}</Typography.Text>
-            </Descriptions.Item>
-            <Descriptions.Item label="Reason">{selected.reason}</Descriptions.Item>
-            <Descriptions.Item label="Reporter notes">
-              <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }} className="!mb-0">
-                {selected.notes ?? '—'}
-              </Typography.Paragraph>
-            </Descriptions.Item>
-            <Descriptions.Item label="Filed">
-              {format(new Date(selected.createdAt), DATE_FMT)}
-            </Descriptions.Item>
-            {selected.resolvedAt && (
-              <Descriptions.Item label="Resolved">
-                {format(new Date(selected.resolvedAt), DATE_FMT)}
-              </Descriptions.Item>
+          <Space orientation="vertical" size="middle" className="w-full">
+            {isTerminalReportStatus(selected.status) && (
+              <Alert
+                type={selected.status === 'RESOLVED' ? 'success' : 'info'}
+                showIcon
+                title={`This report is ${selected.status.toLowerCase()} — the decision is final.`}
+              />
             )}
-            {selected.resolutionNote && (
-              <Descriptions.Item label="Resolution note">
-                {selected.resolutionNote}
+            <Descriptions size="small" column={1}>
+              <Descriptions.Item label="Priority">
+                <Tag color={PRIORITY_COLORS[selected.priority]}>{selected.priority}</Tag>
+                {selected.flagged && <Tag color="error">flagged</Tag>}
               </Descriptions.Item>
-            )}
-          </Descriptions>
+              <Descriptions.Item label="Status">
+                <Tag color={STATUS_COLORS[selected.status]}>{selected.status}</Tag>
+              </Descriptions.Item>
+              <Descriptions.Item label="Subject">
+                {selected.subjectType} ·{' '}
+                <Typography.Text copyable>{selected.subjectId}</Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Reason">{selected.reason}</Descriptions.Item>
+              <Descriptions.Item label="Reporter notes">
+                <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }} className="!mb-0">
+                  {selected.notes ?? '—'}
+                </Typography.Paragraph>
+              </Descriptions.Item>
+              <Descriptions.Item label="Filed">
+                {format(new Date(selected.createdAt), DATE_FMT)}
+              </Descriptions.Item>
+              {selected.resolvedAt && (
+                <Descriptions.Item label="Resolved">
+                  {format(new Date(selected.resolvedAt), DATE_FMT)}
+                </Descriptions.Item>
+              )}
+              {selected.resolutionNote && (
+                <Descriptions.Item label="Resolution note">
+                  {selected.resolutionNote}
+                </Descriptions.Item>
+              )}
+            </Descriptions>
+          </Space>
         )}
       </Drawer>
 
