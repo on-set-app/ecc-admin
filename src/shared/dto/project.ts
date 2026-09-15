@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 import {
   DialectValues,
@@ -8,10 +8,10 @@ import {
   ProjectTypeValues,
   RoleAgeGroupValues,
   TalentCategoryValues,
-} from '../enums';
+} from "../enums";
 
-import { TalentCategoryField } from './category';
-import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from './media';
+import { TalentCategoryField } from "./category";
+import { MEDIA_ALLOWED_IMAGE_TYPES, MEDIA_MAX_IMAGE_BYTES } from "./media";
 
 // =============================================================================
 // Phase 2 — Projects & Roles DTOs.
@@ -56,13 +56,15 @@ const AddressLine = z.string().trim().min(1).max(300);
 // only thing that turns a key into a public URL, so no client can persist a
 // link to an object it did not upload through the presign it was granted.
 // =============================================================================
-export const PROJECT_COVER_KEY_SEGMENT = 'cover';
+export const PROJECT_COVER_KEY_SEGMENT = "cover";
 
 export const CreateProjectCoverUrlInput = z.object({
   contentType: z.enum(MEDIA_ALLOWED_IMAGE_TYPES),
   sizeBytes: z.number().int().positive().max(MEDIA_MAX_IMAGE_BYTES),
 });
-export type CreateProjectCoverUrlInput = z.infer<typeof CreateProjectCoverUrlInput>;
+export type CreateProjectCoverUrlInput = z.infer<
+  typeof CreateProjectCoverUrlInput
+>;
 
 /**
  * Deliberately has no `publicUrl` field, and must never gain one — the same
@@ -86,6 +88,34 @@ export type ProjectCoverUrlView = z.infer<typeof ProjectCoverUrlView>;
 // Title + description required; shoot dates optional at create-time so
 // producers can scaffold a project before knowing the schedule. .refine
 // guarantees shootEnd >= shootStart when both are set.
+// Q1.5 (QA P-18): scheduling fields cannot point at the past. "Past" allows
+// one day of slack so a date typed as local midnight in Cairo (UTC+2/+3)
+// is never rejected as "yesterday" by a UTC server.
+export const SCHEDULE_PAST_GRACE_MS = 24 * 60 * 60 * 1000;
+export function isNotInThePast(iso: string, now: number = Date.now()): boolean {
+  return new Date(iso).getTime() >= now - SCHEDULE_PAST_GRACE_MS;
+}
+const SCHEDULE_FIELDS = ["shootStart", "shootEnd", "applyDeadline"] as const;
+function refineScheduleNotPast(
+  d: {
+    shootStart?: string | null;
+    shootEnd?: string | null;
+    applyDeadline?: string | null;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  for (const field of SCHEDULE_FIELDS) {
+    const value = d[field];
+    if (typeof value === "string" && !isNotInThePast(value)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [field],
+        message: `${field} cannot be in the past`,
+      });
+    }
+  }
+}
+
 // =============================================================================
 export const CreateProjectInput = z
   .object({
@@ -106,7 +136,7 @@ export const CreateProjectInput = z
       d.shootStart === undefined ||
       d.shootEnd === undefined ||
       new Date(d.shootEnd).getTime() >= new Date(d.shootStart).getTime(),
-    { path: ['shootEnd'], message: 'shootEnd must be on or after shootStart' },
+    { path: ["shootEnd"], message: "shootEnd must be on or after shootStart" },
   )
   .refine(
     (d) =>
@@ -114,10 +144,11 @@ export const CreateProjectInput = z
       d.shootStart === undefined ||
       new Date(d.applyDeadline).getTime() <= new Date(d.shootStart).getTime(),
     {
-      path: ['applyDeadline'],
-      message: 'applyDeadline must be on or before shootStart',
+      path: ["applyDeadline"],
+      message: "applyDeadline must be on or before shootStart",
     },
-  );
+  )
+  .superRefine(refineScheduleNotPast);
 export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
 
 // =============================================================================
@@ -144,13 +175,17 @@ export const UpdateProjectInput = z
       const hasStart = d.shootStart !== undefined && d.shootStart !== null;
       const hasEnd = d.shootEnd !== undefined && d.shootEnd !== null;
       if (!hasStart || !hasEnd) return true;
-      return new Date(d.shootEnd as string).getTime() >= new Date(d.shootStart as string).getTime();
+      return (
+        new Date(d.shootEnd as string).getTime() >=
+        new Date(d.shootStart as string).getTime()
+      );
     },
-    { path: ['shootEnd'], message: 'shootEnd must be on or after shootStart' },
+    { path: ["shootEnd"], message: "shootEnd must be on or after shootStart" },
   )
   .refine(
     (d) => {
-      const hasDeadline = d.applyDeadline !== undefined && d.applyDeadline !== null;
+      const hasDeadline =
+        d.applyDeadline !== undefined && d.applyDeadline !== null;
       const hasStart = d.shootStart !== undefined && d.shootStart !== null;
       if (!hasDeadline || !hasStart) return true;
       return (
@@ -159,10 +194,11 @@ export const UpdateProjectInput = z
       );
     },
     {
-      path: ['applyDeadline'],
-      message: 'applyDeadline must be on or before shootStart',
+      path: ["applyDeadline"],
+      message: "applyDeadline must be on or before shootStart",
     },
-  );
+  )
+  .superRefine(refineScheduleNotPast);
 export type UpdateProjectInput = z.infer<typeof UpdateProjectInput>;
 
 // =============================================================================
@@ -217,33 +253,43 @@ export const AddRoleInput = z
     ageMax: z.number().int().min(0).max(120).optional(),
     // Accepts legacy values from shipped clients; stored canonical.
     category: TalentCategoryField,
-    requiredSkills: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+    requiredSkills: z
+      .array(z.string().trim().min(1).max(60))
+      .max(20)
+      .default([]),
     // ON-SET Phase 9 — the softer half of the ask. Neither list blocks an
     // application; both rank. See shared/matching/skill-hits.ts.
-    preferredSkills: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+    preferredSkills: z
+      .array(z.string().trim().min(1).max(60))
+      .max(20)
+      .default([]),
     // ON-SET Phase 9 — KID is rejected at the boundary until the kid-account
     // work lands in Phase 10. Accepting it now would let a producer publish a
     // casting call for minors that nothing downstream is built to protect.
-    ageGroup: z.literal('ADULT').optional(),
+    ageGroup: z.literal("ADULT").optional(),
     dialects: z.array(z.enum(DialectValues)).max(5).default([]),
     payStatus: z.enum(PayStatusValues),
     payAmountEgp: z.number().int().nonnegative().max(10_000_000).optional(),
     description: Description,
   })
   .refine(
-    (d) => d.ageMin === undefined || d.ageMax === undefined || d.ageMin <= d.ageMax,
-    { path: ['ageMax'], message: 'ageMax must be on or after ageMin' },
+    (d) =>
+      d.ageMin === undefined || d.ageMax === undefined || d.ageMin <= d.ageMax,
+    { path: ["ageMax"], message: "ageMax must be on or after ageMin" },
   )
-  .refine((d) => !d.requiredSkills.some((skill) => d.preferredSkills.includes(skill)), {
-    path: ['preferredSkills'],
-    // A skill in both lists is a producer contradicting themselves, and it
-    // would double-count in the ranking.
-    message: 'A skill cannot be both required and preferred',
-  })
   .refine(
-    (d) => d.payStatus === 'PAID' || d.payAmountEgp === undefined,
-    { path: ['payAmountEgp'], message: 'payAmountEgp only applies when payStatus is PAID' },
-  );
+    (d) => !d.requiredSkills.some((skill) => d.preferredSkills.includes(skill)),
+    {
+      path: ["preferredSkills"],
+      // A skill in both lists is a producer contradicting themselves, and it
+      // would double-count in the ranking.
+      message: "A skill cannot be both required and preferred",
+    },
+  )
+  .refine((d) => d.payStatus === "PAID" || d.payAmountEgp === undefined, {
+    path: ["payAmountEgp"],
+    message: "payAmountEgp only applies when payStatus is PAID",
+  });
 export type AddRoleInput = z.infer<typeof AddRoleInput>;
 
 // UpdateRoleInput is `AddRoleInput.partial()` minus the cross-field refinements
@@ -259,12 +305,24 @@ export const UpdateRoleInput = z
     ageMin: z.number().int().min(0).max(120).nullable().optional(),
     ageMax: z.number().int().min(0).max(120).nullable().optional(),
     category: TalentCategoryField.optional(),
-    requiredSkills: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
-    preferredSkills: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
-    ageGroup: z.literal('ADULT').nullable().optional(),
+    requiredSkills: z
+      .array(z.string().trim().min(1).max(60))
+      .max(20)
+      .optional(),
+    preferredSkills: z
+      .array(z.string().trim().min(1).max(60))
+      .max(20)
+      .optional(),
+    ageGroup: z.literal("ADULT").nullable().optional(),
     dialects: z.array(z.enum(DialectValues)).max(5).optional(),
     payStatus: z.enum(PayStatusValues).optional(),
-    payAmountEgp: z.number().int().nonnegative().max(10_000_000).nullable().optional(),
+    payAmountEgp: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(10_000_000)
+      .nullable()
+      .optional(),
     description: Description.optional(),
   })
   .refine(
@@ -273,19 +331,22 @@ export const UpdateRoleInput = z
       if (d.ageMax === undefined || d.ageMax === null) return true;
       return d.ageMin <= d.ageMax;
     },
-    { path: ['ageMax'], message: 'ageMax must be on or after ageMin' },
+    { path: ["ageMax"], message: "ageMax must be on or after ageMin" },
   )
   // Within-patch skill-list consistency. A patch carrying only one of the two
   // lists is checked against the stored row in ProjectService.updateRole —
   // the same split the pay fields use.
   .refine(
     (d) => {
-      if (d.requiredSkills === undefined || d.preferredSkills === undefined) return true;
-      return !d.requiredSkills.some((skill) => d.preferredSkills!.includes(skill));
+      if (d.requiredSkills === undefined || d.preferredSkills === undefined)
+        return true;
+      return !d.requiredSkills.some((skill) =>
+        d.preferredSkills!.includes(skill),
+      );
     },
     {
-      path: ['preferredSkills'],
-      message: 'A skill cannot be both required and preferred',
+      path: ["preferredSkills"],
+      message: "A skill cannot be both required and preferred",
     },
   )
   // Within-patch payStatus/payAmountEgp consistency. Both checks fire only
@@ -296,14 +357,14 @@ export const UpdateRoleInput = z
       // If the patch flips payStatus to non-PAID, payAmountEgp in the same
       // patch must be cleared (null) or omitted. Setting a positive amount
       // alongside a non-PAID status is contradictory.
-      if (d.payStatus !== undefined && d.payStatus !== 'PAID') {
+      if (d.payStatus !== undefined && d.payStatus !== "PAID") {
         return d.payAmountEgp === undefined || d.payAmountEgp === null;
       }
       return true;
     },
     {
-      path: ['payAmountEgp'],
-      message: 'payAmountEgp must be cleared when payStatus is not PAID',
+      path: ["payAmountEgp"],
+      message: "payAmountEgp must be cleared when payStatus is not PAID",
     },
   );
 export type UpdateRoleInput = z.infer<typeof UpdateRoleInput>;
@@ -446,10 +507,14 @@ export const MarkApplicationsSeenInput = z.object({
   // Scope to one role, or omit for every role on the project.
   roleId: z.string().trim().min(1).optional(),
 });
-export type MarkApplicationsSeenInput = z.infer<typeof MarkApplicationsSeenInput>;
+export type MarkApplicationsSeenInput = z.infer<
+  typeof MarkApplicationsSeenInput
+>;
 
 export const MarkApplicationsSeenResult = z.object({
   /** How many rows this call actually stamped. Zero on a repeat — it is idempotent. */
   marked: z.number().int(),
 });
-export type MarkApplicationsSeenResult = z.infer<typeof MarkApplicationsSeenResult>;
+export type MarkApplicationsSeenResult = z.infer<
+  typeof MarkApplicationsSeenResult
+>;
