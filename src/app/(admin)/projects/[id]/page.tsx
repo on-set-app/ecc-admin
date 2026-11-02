@@ -29,10 +29,16 @@ import toast from 'react-hot-toast';
 import {
   useAdminProjectReviewQuery,
   useApproveProjectMutation,
+  useInvalidateProject,
   useRejectProjectMutation,
 } from '@/api/projects';
+import { reasonRules } from '@/components/moderation/reasonRules';
+import { VisibilityControls } from '@/components/moderation/VisibilityControls';
+import { ReReviewCard } from '@/components/projects/ReReviewCard';
 import { SignalsCard } from '@/components/projects/SignalsCard';
-import { ApiError } from '@/lib/api';
+import { formatDateTime } from '@/lib/dates';
+import { errorText, isConflict } from '@/lib/errors';
+import { enumLabel } from '@/lib/labels';
 import type { RejectProjectInput, RoleView } from '@/shared';
 
 const DATE_FMT = 'd MMM yyyy';
@@ -41,7 +47,7 @@ const REJECT_REASON_MAX = 500;
 
 const roleColumns: ColumnsType<RoleView> = [
   { title: 'Role', dataIndex: 'title', key: 'title' },
-  { title: 'Category', dataIndex: 'category', key: 'category', width: 140 },
+  { title: 'Category', dataIndex: 'category', key: 'category', width: 140, render: enumLabel },
   { title: 'Headcount', dataIndex: 'headcount', key: 'headcount', width: 100 },
   {
     title: 'Age',
@@ -49,13 +55,21 @@ const roleColumns: ColumnsType<RoleView> = [
     width: 100,
     render: (_, r) => (r.ageMin || r.ageMax ? `${r.ageMin ?? '?'}–${r.ageMax ?? '?'}` : '—'),
   },
-  { title: 'Gender', dataIndex: 'gender', key: 'gender', width: 100 },
+  {
+    title: 'Gender',
+    dataIndex: 'gender',
+    key: 'gender',
+    width: 100,
+    render: (g: string | null) => (g ? enumLabel(g) : 'Any'),
+  },
   {
     title: 'Pay',
     key: 'pay',
     width: 140,
     render: (_, r) =>
-      r.payStatus === 'PAID' && r.payAmountEgp ? `${r.payAmountEgp} EGP` : r.payStatus,
+      r.payStatus === 'PAID' && r.payAmountEgp
+        ? `${r.payAmountEgp.toLocaleString('en')} EGP`
+        : enumLabel(r.payStatus),
   },
 ];
 
@@ -63,10 +77,10 @@ function fmtDate(value: string | null | undefined): string {
   return value ? format(new Date(value), DATE_FMT) : '—';
 }
 
+const ALREADY_DECIDED = 'This project is no longer pending review — another decision landed first.';
+
 function errorMessage(e: unknown): string {
-  if (e instanceof ApiError && e.status === 409) return 'This project is no longer pending review.';
-  if (e instanceof ApiError) return e.message;
-  return 'Request failed';
+  return isConflict(e) ? ALREADY_DECIDED : errorText(e);
 }
 
 export default function ProjectReviewPage() {
@@ -75,6 +89,7 @@ export default function ProjectReviewPage() {
   const review = useAdminProjectReviewQuery(id);
   const approve = useApproveProjectMutation();
   const reject = useRejectProjectMutation();
+  const invalidate = useInvalidateProject();
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectForm] = Form.useForm<RejectProjectInput>();
   const submittingRef = useRef(false);
@@ -86,24 +101,28 @@ export default function ProjectReviewPage() {
         type="error"
         showIcon
         title="Could not load this project"
-        description={String(review.error ?? '')}
+        description={errorText(review.error)}
         action={<Link href="/projects">Back to queue</Link>}
       />
     );
   }
 
-  const { project, producer, signals } = review.data;
+  const { project, producer, signals, review: reReview, hidden, moderator } = review.data;
   const pending = project.status === 'PENDING_REVIEW';
 
+  // QA 2026-11-02: on a 409 (someone else decided first) refresh the page so
+  // it shows the decision that landed, instead of a stale pending view.
   const onApprove = () =>
     toast
       .promise(approve.mutateAsync(project.id), {
         loading: 'Approving…',
-        success: 'Project published',
+        success: 'Project published — the producer is notified',
         error: errorMessage,
       })
       .then(() => router.push('/projects'))
-      .catch(() => undefined);
+      .catch((e: unknown) => {
+        if (isConflict(e)) void invalidate(project.id);
+      });
 
   const onReject = async () => {
     // antd's Modal does not catch a rejected onOk; validateFields() rejects on
@@ -119,16 +138,22 @@ export default function ProjectReviewPage() {
         return;
       }
       await toast
-        .promise(reject.mutateAsync({ id: project.id, input }), {
+        .promise(reject.mutateAsync({ id: project.id, input: { reason: input.reason.trim() } }), {
           loading: 'Rejecting…',
-          success: 'Project rejected — the producer sees the reason',
+          success: 'Project rejected — the producer is notified with the reason',
           error: errorMessage,
         })
         .then(() => {
           setRejectOpen(false);
           router.push('/projects');
         })
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          // The race must not leave the dialog stuck open on a decided project.
+          if (isConflict(e)) {
+            setRejectOpen(false);
+            void invalidate(project.id);
+          }
+        });
     } finally {
       submittingRef.current = false;
     }
@@ -144,32 +169,60 @@ export default function ProjectReviewPage() {
           <Typography.Title level={3} className="!mb-0">
             {project.title}
           </Typography.Title>
-          <Space size="small">
-            <Tag>{project.status}</Tag>
+          <Space size="small" wrap>
+            <Tag>{enumLabel(project.status)}</Tag>
+            {reReview.edited && <Tag color="purple">Edited</Tag>}
+            {hidden.hiddenAt && <Tag color="error">Hidden</Tag>}
             <Typography.Text type="secondary">
-              {project.type} · {project.city}, {project.governorate} · submitted{' '}
+              {enumLabel(project.type)} · {project.city}, {project.governorate} · created{' '}
               {fmtDate(project.createdAt)}
             </Typography.Text>
           </Space>
+          {moderator && project.moderatedAt && (
+            <Typography.Text type="secondary" className="text-xs">
+              Decided by {moderator.email ?? moderator.userId} on{' '}
+              {formatDateTime(project.moderatedAt)}
+            </Typography.Text>
+          )}
         </Space>
-        {pending && (
-          <Space>
-            <Button danger icon={<CloseOutlined />} onClick={() => setRejectOpen(true)}>
-              Reject
-            </Button>
-            <Popconfirm
-              title="Publish this project?"
-              description="It becomes visible to talent immediately."
-              okText="Approve & publish"
-              onConfirm={onApprove}
-            >
-              <Button type="primary" icon={<CheckOutlined />} loading={approve.isPending}>
-                Approve
+        <Space wrap>
+          {!hidden.hiddenAt && (
+            <VisibilityControls
+              subjectType="PROJECT"
+              subjectId={project.id}
+              subjectLabel="this project"
+              hidden={hidden}
+            />
+          )}
+          {pending && (
+            <Space>
+              <Button danger icon={<CloseOutlined />} onClick={() => setRejectOpen(true)}>
+                Reject
               </Button>
-            </Popconfirm>
-          </Space>
-        )}
+              <Popconfirm
+                title="Publish this project?"
+                description="It becomes visible to talent immediately."
+                okText="Approve & publish"
+                onConfirm={onApprove}
+              >
+                <Button type="primary" icon={<CheckOutlined />} loading={approve.isPending}>
+                  Approve
+                </Button>
+              </Popconfirm>
+            </Space>
+          )}
+        </Space>
       </Space>
+
+      {hidden.hiddenAt && (
+        <VisibilityControls
+          subjectType="PROJECT"
+          subjectId={project.id}
+          subjectLabel="this project"
+          hidden={hidden}
+        />
+      )}
+      {reReview.edited && <ReReviewCard review={reReview} />}
 
       {project.status === 'REJECTED' && project.rejectionReason && (
         <Alert type="warning" showIcon title="Rejected" description={project.rejectionReason} />
@@ -226,7 +279,9 @@ export default function ProjectReviewPage() {
             <Card title="Producer" size="small" data-testid="producer-card">
               <Descriptions size="small" column={1}>
                 <Descriptions.Item label="Company">{producer.companyName}</Descriptions.Item>
-                <Descriptions.Item label="Type">{producer.companyType}</Descriptions.Item>
+                <Descriptions.Item label="Type">
+                  {enumLabel(producer.companyType)}
+                </Descriptions.Item>
                 <Descriptions.Item label="Location">
                   {producer.city}, {producer.governorate}
                 </Descriptions.Item>
@@ -239,7 +294,7 @@ export default function ProjectReviewPage() {
                   {producer.verificationStatus && (
                     <Typography.Text type="secondary">
                       {' '}
-                      ({producer.verificationStatus})
+                      ({enumLabel(producer.verificationStatus)})
                     </Typography.Text>
                   )}
                 </Descriptions.Item>
@@ -276,14 +331,7 @@ export default function ProjectReviewPage() {
           <Form.Item
             name="reason"
             label="Reason"
-            rules={[
-              { required: true, message: 'A reason is required' },
-              {
-                min: REJECT_REASON_MIN,
-                max: REJECT_REASON_MAX,
-                message: `${REJECT_REASON_MIN}–${REJECT_REASON_MAX} characters`,
-              },
-            ]}
+            rules={reasonRules(REJECT_REASON_MIN, REJECT_REASON_MAX)}
           >
             <Input.TextArea rows={4} maxLength={REJECT_REASON_MAX} showCount />
           </Form.Item>

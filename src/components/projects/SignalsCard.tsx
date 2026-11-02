@@ -1,12 +1,12 @@
 import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
-import { Alert, Card, List, Space, Tag, Typography } from 'antd';
+import { Alert, Card, Space, Tag, Typography } from 'antd';
 
 import type { AdminProjectReviewView, ScamSignalKind } from '@/shared';
 
 // Advisory by design: this card arms the reviewer, it never decides.
 const KIND_LABELS: Record<ScamSignalKind, string> = {
   PAYMENT_REQUEST: 'Payment requested from talent',
-  CONTACT_DETAILS: 'Phone / email in the listing',
+  CONTACT_DETAILS: 'Phone / email in the listing (redacted)',
   OFF_PLATFORM_MESSAGING: 'Pushes contact off-platform',
 };
 
@@ -47,11 +47,10 @@ export function SignalsCard({ signals, producer }: SignalsCardProps) {
             </div>
           )}
           {signals.flags.length > 0 && (
-            <List
-              size="small"
-              dataSource={signals.flags}
-              renderItem={(flag) => (
-                <List.Item>
+            // A plain list: antd's List component is deprecated in v6.
+            <ul className="m-0 list-none divide-y divide-neutral-200 p-0 dark:divide-neutral-700">
+              {signals.flags.map((flag) => (
+                <li key={`${flag.field}:${flag.kind}`} className="py-2">
                   <Space orientation="vertical" size={0}>
                     <Space size="small">
                       <Tag color="error">{KIND_LABELS[flag.kind]}</Tag>
@@ -61,9 +60,9 @@ export function SignalsCard({ signals, producer }: SignalsCardProps) {
                     </Space>
                     <Typography.Text italic>“{flag.excerpt}”</Typography.Text>
                   </Space>
-                </List.Item>
-              )}
-            />
+                </li>
+              ))}
+            </ul>
           )}
           <Typography.Text type="secondary" className="text-xs">
             Signals are advisory — payment language also appears in legitimate rate discussions.

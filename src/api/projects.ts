@@ -2,25 +2,36 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiRequest } from '@/lib/api';
 import type {
+  AdminProjectListItem,
   AdminProjectReviewView,
+  HiddenFilter,
   ProjectStatus,
   ProjectView,
   RejectProjectInput,
 } from '@/shared';
 
-// /v1/admin/projects — the review queue. The list is a bare ProjectView[]
-// (no pagination yet — see plan M3); default the UI to PENDING_REVIEW.
+// /v1/admin/projects — the review queue, oldest first. The list is a bare
+// array (no pagination yet — see plan M3); default the UI to PENDING_REVIEW.
+export interface ProjectListFilters {
+  status?: ProjectStatus;
+  hidden?: HiddenFilter;
+}
+
 export const PROJECT_QUERY_KEYS = {
   all: ['admin', 'projects'] as const,
-  list: (status?: ProjectStatus) => ['admin', 'projects', 'list', status ?? 'all'] as const,
+  list: (filters: ProjectListFilters) =>
+    ['admin', 'projects', 'list', filters.status ?? 'all', filters.hidden ?? 'any'] as const,
   review: (id: string) => ['admin', 'projects', 'review', id] as const,
 };
 
-export function useAdminProjectsQuery(status?: ProjectStatus) {
-  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+export function useAdminProjectsQuery(filters: ProjectListFilters) {
+  const params = new URLSearchParams();
+  if (filters.status) params.set('status', filters.status);
+  if (filters.hidden) params.set('hidden', filters.hidden);
+  const qs = params.toString() ? `?${params.toString()}` : '';
   return useQuery({
-    queryKey: PROJECT_QUERY_KEYS.list(status),
-    queryFn: () => apiRequest<ProjectView[]>(`/admin/projects${qs}`),
+    queryKey: PROJECT_QUERY_KEYS.list(filters),
+    queryFn: () => apiRequest<AdminProjectListItem[]>(`/admin/projects${qs}`),
   });
 }
 
@@ -32,7 +43,7 @@ export function useAdminProjectReviewQuery(id: string) {
 }
 
 /** After a decision the queue and this project's review are both stale. */
-function useInvalidateProject() {
+export function useInvalidateProject() {
   const queryClient = useQueryClient();
   return (id: string) =>
     Promise.all([
