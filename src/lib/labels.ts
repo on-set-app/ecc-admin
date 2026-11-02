@@ -1,0 +1,58 @@
+// =============================================================================
+// Enum → operator-facing label (QA 2026-11-02: tables and tags showed raw
+// values like PENDING_REVIEW or OFF_PLATFORM_CONTACT). Explicit overrides for
+// the values whose humanized form reads wrong; everything else is humanized
+// ("PENDING_REVIEW" → "Pending review") so a new enum value never renders raw.
+// =============================================================================
+
+export const ENUM_LABELS: Readonly<Record<string, string>> = {
+  // Verification kinds
+  FILM_SYNDICATE: 'Film Syndicate licence',
+  COMMERCIAL_REGISTRY: 'Commercial registry',
+  PORTFOLIO_URL: 'Portfolio link',
+  REFERENCE: 'Reference',
+  NATIONAL_ID: 'National ID',
+  PASSPORT: 'Passport',
+  // Project types
+  TV: 'TV',
+  WEB: 'Web series',
+  MUSIC_VIDEO: 'Music video',
+  SHORT_FILM: 'Short film',
+  // Report reasons
+  OFF_PLATFORM_CONTACT: 'Off-platform contact',
+  FAKE_PROFILE: 'Fake profile',
+  MINOR_SAFETY: 'Minor safety',
+  INAPPROPRIATE_CONTENT: 'Inappropriate content',
+  // Report subjects
+  TALENT_PROFILE: 'Talent profile',
+  PRODUCER_PROFILE: 'Producer profile',
+  // Report actions
+  DISMISS: 'Dismiss',
+  RESOLVE_WARN: 'Warn',
+  RESOLVE_HIDE_SUBJECT: 'Hide subject',
+  // Pay
+  PAID: 'Paid',
+  UNPAID: 'Unpaid',
+  DEFERRED: 'Deferred pay',
+  BARTER: 'Barter',
+};
+
+/** "PENDING_REVIEW" → "Pending review". */
+export function humanizeEnum(value: string): string {
+  const words = value.toLowerCase().split('_').filter(Boolean);
+  if (words.length === 0) return value;
+  const sentence = words.join(' ');
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
+export function enumLabel(value: string | null | undefined): string {
+  if (!value) return '—';
+  return ENUM_LABELS[value] ?? humanizeEnum(value);
+}
+
+/** antd Select options for an enum value list, labelled. */
+export function enumOptions<T extends string>(
+  values: readonly T[],
+): Array<{ value: T; label: string }> {
+  return values.map((value) => ({ value, label: enumLabel(value) }));
+}

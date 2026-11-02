@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiRequest } from '@/lib/api';
 import type { AdminLoginInput, AdminMeView, TokenPair } from '@/shared';
@@ -40,8 +40,13 @@ export function useLoginMutation() {
   return useMutation({ mutationFn: login });
 }
 
+/**
+ * QA 2026-11-02: drop every cached admin read on sign-out (success or not),
+ * so the next operator on this browser never sees the previous one's data.
+ */
 export function useLogoutMutation() {
-  return useMutation({ mutationFn: logout });
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: logout, onSettled: () => queryClient.clear() });
 }
 
 export function useMeQuery(enabled = true) {

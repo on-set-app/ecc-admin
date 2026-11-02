@@ -11,3 +11,13 @@ export function safeNextPath(next: string | null | undefined): string {
   if (next === LOGIN_PATH || next.startsWith(`${LOGIN_PATH}?`)) return DEFAULT_AFTER_LOGIN;
   return next;
 }
+
+/**
+ * Where an unauthenticated visit is sent: the login page, remembering the
+ * full in-app location — path AND query (QA 2026-11-02: filters were lost).
+ */
+export function loginRedirectPath(pathname: string | null, search: string): string {
+  if (!pathname || pathname === LOGIN_PATH) return LOGIN_PATH;
+  const query = search && search !== '?' ? (search.startsWith('?') ? search : `?${search}`) : '';
+  return `${LOGIN_PATH}?next=${encodeURIComponent(`${pathname}${query}`)}`;
+}

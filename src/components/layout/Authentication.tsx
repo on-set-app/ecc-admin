@@ -4,6 +4,7 @@ import { Spin } from 'antd';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
+import { loginRedirectPath } from '@/lib/navigation';
 import { useSessionStore } from '@/stores/session';
 
 // Client-side gate for everything under the (admin) route group. The real
@@ -16,18 +17,23 @@ const subscribeHydration = (onChange: () => void) =>
 const getHydrated = () => useSessionStore.persist.hasHydrated();
 const getServerHydrated = () => false;
 
+/** The persisted session once it has loaded from storage (SSR: not yet). */
+export function useHydratedAdminSession(): { hydrated: boolean; isAdmin: boolean } {
+  const session = useSessionStore((s) => s.session);
+  const hydrated = useSyncExternalStore(subscribeHydration, getHydrated, getServerHydrated);
+  return { hydrated, isAdmin: session?.user.role === 'ADMIN' };
+}
+
 export function Authentication({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const session = useSessionStore((s) => s.session);
-  const hydrated = useSyncExternalStore(subscribeHydration, getHydrated, getServerHydrated);
-
-  const isAdmin = session?.user.role === 'ADMIN';
+  const { hydrated, isAdmin } = useHydratedAdminSession();
 
   useEffect(() => {
     if (!hydrated || isAdmin) return;
-    const next = pathname && pathname !== LOGIN_PATH ? `?next=${encodeURIComponent(pathname)}` : '';
-    router.replace(`${LOGIN_PATH}${next}`);
+    // Read the query off window: useSearchParams would force a Suspense
+    // boundary around every admin page for a value used once, here.
+    router.replace(loginRedirectPath(pathname, window.location.search));
   }, [hydrated, isAdmin, pathname, router]);
 
   if (!hydrated) {

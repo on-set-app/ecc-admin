@@ -3,9 +3,10 @@
 import { LockOutlined, MailOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Form, Input, Typography } from 'antd';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 
 import { useLoginMutation } from '@/api/auth';
+import { useHydratedAdminSession } from '@/components/layout/Authentication';
 import { loginErrorMessage } from '@/lib/loginErrors';
 import { safeNextPath } from '@/lib/navigation';
 import type { AdminLoginInput } from '@/shared';
@@ -15,6 +16,12 @@ function LoginForm() {
   const params = useSearchParams();
   const loginMutation = useLoginMutation();
   const [error, setError] = useState<string | null>(null);
+  const { hydrated, isAdmin } = useHydratedAdminSession();
+
+  // QA 2026-11-02: an already signed-in admin is sent on, not shown the form.
+  useEffect(() => {
+    if (hydrated && isAdmin) router.replace(safeNextPath(params.get('next')));
+  }, [hydrated, isAdmin, params, router]);
 
   const onFinish = async (values: AdminLoginInput) => {
     setError(null);

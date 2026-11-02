@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_AFTER_LOGIN, safeNextPath } from './navigation';
+import { DEFAULT_AFTER_LOGIN, loginRedirectPath, safeNextPath } from './navigation';
 
 describe('safeNextPath', () => {
   it('keeps an in-app path', () => {
@@ -24,5 +24,22 @@ describe('safeNextPath', () => {
   it('never bounces back to the login page itself', () => {
     expect(safeNextPath('/login')).toBe(DEFAULT_AFTER_LOGIN);
     expect(safeNextPath('/login?next=%2Fprojects')).toBe(DEFAULT_AFTER_LOGIN);
+  });
+});
+
+describe('loginRedirectPath', () => {
+  it('keeps the query string of the page being left', () => {
+    expect(loginRedirectPath('/reports', '?status=OPEN&priority=URGENT')).toBe(
+      `/login?next=${encodeURIComponent('/reports?status=OPEN&priority=URGENT')}`,
+    );
+    expect(safeNextPath('/reports?status=OPEN&priority=URGENT')).toBe(
+      '/reports?status=OPEN&priority=URGENT',
+    );
+  });
+
+  it('omits an empty query and never points at the login page', () => {
+    expect(loginRedirectPath('/users', '')).toBe('/login?next=%2Fusers');
+    expect(loginRedirectPath('/login', '?x=1')).toBe('/login');
+    expect(loginRedirectPath(null, '')).toBe('/login');
   });
 });
