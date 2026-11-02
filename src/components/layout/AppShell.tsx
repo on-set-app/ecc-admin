@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  AlertOutlined,
+  AuditOutlined,
   FileSearchOutlined,
   FlagOutlined,
   IdcardOutlined,
@@ -28,6 +30,8 @@ export const NAV_ITEMS = [
   { key: '/verifications', label: 'Verifications', icon: <IdcardOutlined /> },
   { key: '/reports', label: 'Reports', icon: <FlagOutlined /> },
   { key: '/users', label: 'Users', icon: <UserOutlined /> },
+  { key: '/bookings-attention', label: 'Bookings attention', icon: <AlertOutlined /> },
+  { key: '/audit', label: 'Audit trail', icon: <AuditOutlined /> },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -55,7 +59,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} width={220}>
+      {/* QA 2026-11-02 (768 px): collapse the sider below lg so the content
+          column keeps enough width for its tables. */}
+      <Sider
+        collapsible
+        collapsed={collapsed}
+        onCollapse={setCollapsed}
+        breakpoint="lg"
+        onBreakpoint={setCollapsed}
+        width={220}
+      >
         <div className="flex h-14 items-center px-4">
           <Typography.Text strong className="!text-white">
             {collapsed ? 'OS' : 'ON-SET Back-office'}
@@ -96,7 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Button>
           </Space>
         </Header>
-        <Content className="p-6">{children}</Content>
+        <Content className="min-w-0 p-4 lg:p-6">{children}</Content>
       </Layout>
     </Layout>
   );
