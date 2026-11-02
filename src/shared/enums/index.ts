@@ -364,13 +364,13 @@ export const NotificationTypeValues = [
   "SHOOT_REMINDER", // T-2 days before a confirmed shoot
   "SHOOT_TODAY", // shoot-day morning, carries the address
   "RATING_REMINDER", // nudge to review a counterparty after completion
-  // QA 2026-11-02: moderation outcomes, written by the admin back office.
-  "PROJECT_APPROVED", // a producer's project passed review
-  "PROJECT_REJECTED", // a producer's project was rejected, with the reason
-  "MODERATION_WARNING", // a report against the user was upheld with a warning
-  "CONTENT_HIDDEN", // an admin hid the user's profile or project
-  "CONTENT_RESTORED", // an admin unhid it
-  "REPORT_RESOLVED", // the reporter's report reached a decision
+  // QA 2026-11-02: moderation outcomes, written by the admin modules.
+  "PROJECT_APPROVED", // params: project
+  "PROJECT_REJECTED", // params: project, reason?
+  "MODERATION_WARNING", // params: reason?
+  "CONTENT_HIDDEN", // params: subjectType (ReportSubjectType), subjectTitle?
+  "CONTENT_RESTORED", // params: subjectType (ReportSubjectType), subjectTitle?
+  "REPORT_RESOLVED", // to the reporter; no params (never names the subject)
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -481,6 +481,12 @@ export const NotificationSubjectTypeValues = [
   "verification",
   // ON-SET Phase 7 — a saved casting call (deep-links to the role detail).
   "role",
+  // QA 2026-11-02 — moderation outcomes: a project decision, a hidden or
+  // restored piece of content, and a resolved report (to the reporter).
+  "project",
+  "profile",
+  "message",
+  "report",
 ] as const;
 export type NotificationSubjectType =
   (typeof NotificationSubjectTypeValues)[number];
@@ -493,6 +499,10 @@ export const NotificationSubjectTypes = {
   Invitation: "invitation",
   Verification: "verification",
   Role: "role",
+  Project: "project",
+  Profile: "profile",
+  Message: "message",
+  Report: "report",
 } as const satisfies Record<string, NotificationSubjectType>;
 
 // --- Sprint 6: Messaging module ----------------------------------------------

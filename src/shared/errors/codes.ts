@@ -32,16 +32,30 @@ export const ErrorCodes = {
   // Application
   APPLICATION_EXISTS: "APPLICATION_EXISTS",
   APPLICATION_NOT_ALLOWED: "APPLICATION_NOT_ALLOWED",
+  // QA 2026-11-02: state conflicts are 409s with a code that says which
+  // state, not a 403 that reads as "you may not".
+  APPLICATION_INVALID_TRANSITION: "APPLICATION_INVALID_TRANSITION",
+  // The role stopped taking work: project not PUBLISHED, role closed, apply
+  // deadline or shoot passed, or the producer's account is gone/suspended.
+  ROLE_NOT_OPEN: "ROLE_NOT_OPEN",
 
   // Booking (Sprint 5)
   BOOKING_NOT_ALLOWED: "BOOKING_NOT_ALLOWED",
   BOOKING_INVALID_TRANSITION: "BOOKING_INVALID_TRANSITION",
   BOOKING_ACTIVE_CONFLICT: "BOOKING_ACTIVE_CONFLICT",
+  // The application is no longer SHORTLISTED (withdrawn, rejected, passed).
+  BOOKING_APPLICATION_NOT_BOOKABLE: "BOOKING_APPLICATION_NOT_BOOKABLE",
+  // Accepting would put more talent on the role than its headcount.
+  BOOKING_ROLE_FULL: "BOOKING_ROLE_FULL",
 
   // Messaging (Sprint 6)
   THREAD_MUST_BE_PRODUCER_INITIATED: "THREAD_MUST_BE_PRODUCER_INITIATED",
   THREAD_CLOSED: "THREAD_CLOSED",
   MESSAGE_BLOCKED: "MESSAGE_BLOCKED",
+  // QA 2026-11-02: the body was nothing but contact details (422, the body
+  // is the problem), and a block between the two parties (403).
+  MESSAGE_ONLY_CONTACT: "MESSAGE_ONLY_CONTACT",
+  THREAD_BLOCKED: "THREAD_BLOCKED",
 
   // Reviews (Sprint 8)
   REVIEW_NOT_ELIGIBLE: "REVIEW_NOT_ELIGIBLE",
@@ -96,6 +110,18 @@ export const ErrorCodes = {
   ROLE_NOT_EDITABLE: "ROLE_NOT_EDITABLE",
   ROLE_NOT_DELETABLE: "ROLE_NOT_DELETABLE",
   ROLE_ALREADY_CLOSED: "ROLE_ALREADY_CLOSED",
+  // Producer closes / reopens a single role on a live project.
+  ROLE_NOT_CLOSABLE: "ROLE_NOT_CLOSABLE",
+  ROLE_NOT_REOPENABLE: "ROLE_NOT_REOPENABLE",
+  // QA 2026-11-02 (P0): a project that was ever published, or that has any
+  // application, keeps its record — the owner closes it instead.
+  PROJECT_NOT_DELETABLE: "PROJECT_NOT_DELETABLE",
+  // A city must be a taxonomy value belonging to the project's governorate.
+  PROJECT_CITY_INVALID: "PROJECT_CITY_INVALID",
+  // An ADULT role cannot target anyone under 18.
+  ROLE_AGE_BELOW_ADULT: "ROLE_AGE_BELOW_ADULT",
+  // A schedule date (shoot day, apply deadline) set in the past.
+  PROJECT_DATE_IN_PAST: "PROJECT_DATE_IN_PAST",
 
   // Apply deadlines (ON-SET Phase 7)
   PROJECT_DEADLINE_PASSED: "PROJECT_DEADLINE_PASSED",
@@ -149,6 +175,9 @@ export const ErrorCodes = {
   // state — hiding a hidden subject or unhiding a visible one is a conflict.
   CONTENT_ALREADY_HIDDEN: "CONTENT_ALREADY_HIDDEN",
   CONTENT_NOT_HIDDEN: "CONTENT_NOT_HIDDEN",
+  // The owner tried to change the visibility of a profile an admin hid; only
+  // an admin can bring it back.
+  CONTENT_HIDDEN_BY_MODERATION: "CONTENT_HIDDEN_BY_MODERATION",
   // A booking-attention row is resolved once.
   BOOKING_ATTENTION_RESOLVED: "BOOKING_ATTENTION_RESOLVED",
 } as const;

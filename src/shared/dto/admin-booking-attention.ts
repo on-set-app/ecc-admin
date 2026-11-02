@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import {
+  BookingAttentionReasons,
+  type BookingAttentionReason,
+} from "../constants/account-lifecycle";
 import { BookingStatusValues, PayStatusValues } from "../enums";
 
 // =============================================================================
@@ -9,9 +13,10 @@ import { BookingStatusValues, PayStatusValues } from "../enums";
 // Mirror in ecc-admin via `yarn sync:shared`.
 // =============================================================================
 
-export const BookingAttentionReasonValues = ["ACCOUNT_DELETED"] as const;
-export type BookingAttentionReason =
-  (typeof BookingAttentionReasonValues)[number];
+// The reason values are owned by the lifecycle slice's constants.
+export const BookingAttentionReasonValues = Object.values(
+  BookingAttentionReasons,
+) as [BookingAttentionReason, ...BookingAttentionReason[]];
 
 export const BookingAttentionStateValues = ["open", "resolved"] as const;
 export type BookingAttentionState =

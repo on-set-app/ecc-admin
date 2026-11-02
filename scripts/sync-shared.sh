@@ -9,6 +9,9 @@ FILES=(
   enums/index.ts
   errors/codes.ts
   constants/trust.ts
+  constants/account-lifecycle.ts
+  taxonomy/egypt.ts
+  dto/common.ts
   dto/name.ts
   dto/auth.ts
   dto/admin-auth.ts
