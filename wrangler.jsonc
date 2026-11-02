@@ -1,0 +1,16 @@
+{
+  // The admin back office (OpenNext on Workers) at admin.on-set.app.
+  // Deployed by .github/workflows/deploy.yml (`yarn deploy`). The custom domain creates its DNS
+  // record, the same way infra/workers/api-proxy does for api.on-set.app (ecc-backend).
+  // No secrets: the only config is NEXT_PUBLIC_ONSET_API_BASE_URL, inlined at build time.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "on-set-admin",
+  "main": ".open-next/worker.js",
+  "account_id": "0ea4043f28dd0355d2a7bba7472611ff",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "routes": [{ "pattern": "admin.on-set.app", "custom_domain": true }],
+  "workers_dev": false,
+  "observability": { "enabled": true },
+}
