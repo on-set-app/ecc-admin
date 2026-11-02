@@ -245,9 +245,7 @@ export default function ProjectReviewPage() {
                 {project.description}
               </Typography.Paragraph>
               <Descriptions size="small" column={2}>
-                <Descriptions.Item label="Shoot">
-                  {formatShoot(project)}
-                </Descriptions.Item>
+                <Descriptions.Item label="Shoot">{formatShoot(project)}</Descriptions.Item>
                 <Descriptions.Item label="Apply by">
                   {fmtDate(project.applyDeadline)}
                 </Descriptions.Item>
