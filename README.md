@@ -35,6 +35,22 @@ is no self-serve path.
 | `yarn test:e2e` | Playwright smoke tests (`e2e/`) against the running stack, using system Chrome |
 | `yarn typecheck` / `yarn lint` / `yarn format` | tsc / ESLint / Prettier |
 | `yarn sync:shared` | Re-copy the shared contracts from `../ecc-backend/src/shared` (see below) |
+| `yarn build:worker` / `yarn preview` / `yarn deploy` | OpenNext build for Cloudflare Workers / run it locally / build and `wrangler deploy` |
+
+## Deploy
+
+Production is the Worker `on-set-admin` at `https://admin.on-set.app` (OpenNext on Cloudflare
+Workers, `wrangler.jsonc`). `.github/workflows/deploy.yml` deploys every push to `main` and
+then checks that `/login` answers 200. It needs the repository secret `CLOUDFLARE_API_TOKEN`
+with **Workers Scripts: Edit** (account) and **Workers Routes: Edit** and **DNS: Edit** (zone
+`on-set.app`). By hand:
+
+```bash
+NEXT_PUBLIC_ONSET_API_BASE_URL=https://api.on-set.app/v1 CLOUDFLARE_API_TOKEN=… yarn deploy
+```
+
+Production builds send a CSP, HSTS, `X-Frame-Options: DENY`, `nosniff` and a referrer policy
+(`src/lib/securityHeaders.ts`); `next dev` sends none.
 
 ## Layout
 
