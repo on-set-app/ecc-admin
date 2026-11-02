@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckOutlined, EyeOutlined, UserOutlined } from '@ant-design/icons';
+import { CheckOutlined, EyeOutlined, LinkOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -16,36 +16,42 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { format } from 'date-fns';
-import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import {
   useAdminReportsQuery,
   useResolveReportMutation,
   useReviewReportMutation,
-  type ReportFilters,
 } from '@/api/reports';
-import { resolveReportSubject } from '@/api/users';
-import { ApiError } from '@/lib/api';
+import { HIDE_EFFECT_COPY, VisibilityControls } from '@/components/moderation/VisibilityControls';
+import { reasonRules } from '@/components/moderation/reasonRules';
+import { formatDateTime } from '@/lib/dates';
+import { errorText } from '@/lib/errors';
+import { enumLabel, enumOptions } from '@/lib/labels';
 import {
   isAlreadyResolved,
   isTerminalReportStatus,
   reportActionErrorMessage,
 } from '@/lib/reportErrors';
+import { subjectHref } from '@/lib/reportSubject';
+import { ALL_FILTER, readEnumParam, withParams } from '@/lib/urlFilters';
 import {
+  MODERATION_REASON_MAX_LENGTH,
   ReportPriorityValues,
   ReportResolutionActionValues,
   ReportStatusValues,
+  type AdminReportView,
+  type HideableSubjectType,
   type ReportPriority,
   type ReportResolutionAction,
   type ReportStatus,
-  type ReportView,
   type ResolveReportInput,
 } from '@/shared';
 
-const DATE_FMT = 'd MMM yyyy HH:mm';
+const PATH = '/reports';
+const DEFAULT_STATUS: ReportStatus = 'OPEN';
 const PRIORITY_COLORS: Record<ReportPriority, string> = {
   NORMAL: 'default',
   HIGH: 'warning',
@@ -62,37 +68,65 @@ const ACTION_LABELS: Record<ReportResolutionAction, string> = {
   RESOLVE_WARN: 'Resolve — warn the subject',
   RESOLVE_HIDE_SUBJECT: 'Resolve — hide the subject',
 };
-export default function ReportsPage() {
-  const [filters, setFilters] = useState<ReportFilters>({ status: 'OPEN' });
-  const [selected, setSelected] = useState<ReportView | null>(null);
+/** What each action does, stated before the admin commits to it. */
+const ACTION_EFFECTS: Record<ReportResolutionAction, string> = {
+  DISMISS: 'Nothing changes for the subject. The reporter is told the report was reviewed.',
+  RESOLVE_WARN:
+    'The person behind the subject gets a warning notification with your reason. Their content stays visible.',
+  RESOLVE_HIDE_SUBJECT: HIDE_EFFECT_COPY,
+};
+const MESSAGE_HIDE_EFFECT =
+  'The message text is replaced with “[hidden]” for everyone. This cannot be undone; the author is notified.';
+
+const HIDEABLE: readonly string[] = ['PROJECT', 'TALENT_PROFILE', 'PRODUCER_PROFILE'];
+
+function ReportsQueue() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const status =
+    params.get('status') === ALL_FILTER
+      ? undefined
+      : (readEnumParam(params, 'status', ReportStatusValues) ?? DEFAULT_STATUS);
+  const priority = readEnumParam(params, 'priority', ReportPriorityValues);
+  const [selected, setSelected] = useState<AdminReportView | null>(null);
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveForm] = Form.useForm<ResolveReportInput>();
+  const action = Form.useWatch('action', resolveForm);
   const submittingRef = useRef(false);
-  const router = useRouter();
-  const [openingSubject, setOpeningSubject] = useState(false);
-  const list = useAdminReportsQuery(filters);
+  const list = useAdminReportsQuery({ status, priority });
   const review = useReviewReportMutation();
   const resolve = useResolveReportMutation();
 
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const apply = (changes: Record<string, string | undefined>) =>
+    router.replace(withParams(PATH, params, changes));
 
-  const columns: ColumnsType<ReportView> = [
+  const columns: ColumnsType<AdminReportView> = [
     {
       title: 'Priority',
       dataIndex: 'priority',
       key: 'priority',
-      width: 110,
-      render: (p: ReportPriority) => <Tag color={PRIORITY_COLORS[p]}>{p}</Tag>,
+      width: 100,
+      render: (p: ReportPriority) => <Tag color={PRIORITY_COLORS[p]}>{enumLabel(p)}</Tag>,
     },
-    { title: 'Reason', dataIndex: 'reason', key: 'reason', width: 220 },
+    { title: 'Reason', dataIndex: 'reason', key: 'reason', width: 190, render: enumLabel },
     {
       title: 'Subject',
       key: 'subject',
+      minWidth: 180,
       render: (_, r) => (
         <Space orientation="vertical" size={0}>
-          <Typography.Text>{r.subjectType}</Typography.Text>
-          <Typography.Text type="secondary" className="text-xs" copyable>
-            {r.subjectId}
+          <Typography.Text>
+            {r.subject.title ?? enumLabel(r.subjectType)}
+            {r.subject.hiddenAt && (
+              <Tag color="error" className="!ml-2">
+                Hidden
+              </Tag>
+            )}
+          </Typography.Text>
+          <Typography.Text type="secondary" className="text-xs">
+            {enumLabel(r.subjectType)}
+            {!r.subject.exists && ' · no longer exists'}
           </Typography.Text>
         </Space>
       ),
@@ -101,39 +135,22 @@ export default function ReportsPage() {
       title: 'Filed',
       dataIndex: 'createdAt',
       key: 'createdAt',
-      width: 170,
-      render: (d: string) => format(new Date(d), DATE_FMT),
+      width: 160,
+      responsive: ['lg'],
+      render: formatDateTime,
     },
     {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
       width: 120,
-      render: (s: ReportStatus) => <Tag color={STATUS_COLORS[s]}>{s}</Tag>,
+      render: (s: ReportStatus) => <Tag color={STATUS_COLORS[s]}>{enumLabel(s)}</Tag>,
     },
   ];
 
   const close = () => {
     setResolveOpen(false);
     setSelected(null);
-  };
-
-  /** The reported profile in context: resolve the subject to its person page. */
-  const onOpenSubject = async () => {
-    if (!selected) return;
-    setOpeningSubject(true);
-    try {
-      const person = await resolveReportSubject(selected.subjectType, selected.subjectId);
-      router.push(`/users/${person.id}`);
-    } catch (e: unknown) {
-      toast.error(
-        e instanceof ApiError && e.status === 404
-          ? 'The reported subject no longer exists.'
-          : reportActionErrorMessage(e),
-      );
-    } finally {
-      setOpeningSubject(false);
-    }
   };
 
   const onMarkReviewing = () => {
@@ -144,7 +161,7 @@ export default function ReportsPage() {
         success: 'Marked as reviewing',
         error: reportActionErrorMessage,
       })
-      .then((updated) => setSelected(updated))
+      .then((updated) => setSelected({ ...selected, ...updated }))
       .catch(() => undefined);
   };
 
@@ -166,10 +183,15 @@ export default function ReportsPage() {
         return;
       }
       const reportId = selected.id;
+      const body: ResolveReportInput = {
+        action: input.action,
+        ...(input.resolutionNote?.trim() ? { resolutionNote: input.resolutionNote.trim() } : {}),
+        ...(input.action !== 'DISMISS' && input.reason ? { reason: input.reason.trim() } : {}),
+      };
       try {
-        await toast.promise(resolve.mutateAsync({ id: reportId, input }), {
+        await toast.promise(resolve.mutateAsync({ id: reportId, input: body }), {
           loading: 'Resolving…',
-          success: 'Report resolved',
+          success: 'Report resolved — the reporter is notified',
           error: reportActionErrorMessage,
         });
         close();
@@ -187,29 +209,39 @@ export default function ReportsPage() {
     }
   };
 
+  const href = selected ? subjectHref(selected) : null;
+  const hideEffect =
+    selected?.subjectType === 'MESSAGE' && action === 'RESOLVE_HIDE_SUBJECT'
+      ? MESSAGE_HIDE_EFFECT
+      : action
+        ? ACTION_EFFECTS[action]
+        : null;
+
   return (
     <Space orientation="vertical" size="middle" className="w-full">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Typography.Title level={3} className="!mb-0">
           Reports
         </Typography.Title>
-        <Space>
-          <Select<ReportStatus | 'ALL'>
-            value={filters.status ?? 'ALL'}
-            onChange={(v) => setFilters((f) => ({ ...f, status: v === 'ALL' ? undefined : v }))}
+        <Space wrap>
+          <Select<string>
+            aria-label="Status"
+            value={status ?? ALL_FILTER}
+            onChange={(v) => apply({ status: v === DEFAULT_STATUS ? undefined : v })}
             style={{ width: 150 }}
             options={[
-              { value: 'ALL', label: 'All statuses' },
-              ...ReportStatusValues.map((s) => ({ value: s, label: s })),
+              { value: ALL_FILTER, label: 'All statuses' },
+              ...enumOptions(ReportStatusValues),
             ]}
           />
-          <Select<ReportPriority | 'ALL'>
-            value={filters.priority ?? 'ALL'}
-            onChange={(v) => setFilters((f) => ({ ...f, priority: v === 'ALL' ? undefined : v }))}
+          <Select<string>
+            aria-label="Priority"
+            value={priority ?? ALL_FILTER}
+            onChange={(v) => apply({ priority: v === ALL_FILTER ? undefined : v })}
             style={{ width: 150 }}
             options={[
-              { value: 'ALL', label: 'All priorities' },
-              ...ReportPriorityValues.map((p) => ({ value: p, label: p })),
+              { value: ALL_FILTER, label: 'All priorities' },
+              ...enumOptions(ReportPriorityValues),
             ]}
           />
         </Space>
@@ -219,19 +251,23 @@ export default function ReportsPage() {
           type="error"
           showIcon
           title="Could not load reports"
-          description={String(list.error)}
+          description={errorText(list.error)}
         />
       )}
-      <Table<ReportView>
-        rowKey="id"
-        columns={columns}
-        dataSource={rows}
-        loading={list.isLoading}
-        pagination={false}
-        size="middle"
-        onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: 'pointer' } })}
-        rowClassName={(r) => (r.flagged ? 'font-semibold' : '')}
-      />
+      {!list.isError && (
+        <Table<AdminReportView>
+          rowKey="id"
+          columns={columns}
+          dataSource={rows}
+          loading={list.isLoading}
+          pagination={false}
+          size="middle"
+          tableLayout="auto"
+          locale={{ emptyText: 'No reports match these filters.' }}
+          onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: 'pointer' } })}
+          rowClassName={(r) => (r.flagged ? 'font-semibold' : '')}
+        />
+      )}
       {list.hasNextPage && (
         <Button onClick={() => void list.fetchNextPage()} loading={list.isFetchingNextPage}>
           Load more
@@ -239,21 +275,19 @@ export default function ReportsPage() {
       )}
 
       <Drawer
-        title={selected ? `${selected.reason} — ${selected.subjectType}` : ''}
+        title={selected ? `${enumLabel(selected.reason)} — ${enumLabel(selected.subjectType)}` : ''}
         open={selected !== null}
         onClose={close}
         size="large"
         destroyOnHidden
         extra={
           selected && (
-            <Space>
-              <Button
-                icon={<UserOutlined />}
-                onClick={() => void onOpenSubject()}
-                loading={openingSubject}
-              >
-                Open subject
-              </Button>
+            <Space wrap>
+              {href && (
+                <Button icon={<LinkOutlined />} onClick={() => router.push(href)}>
+                  Open subject
+                </Button>
+              )}
               {selected.status === 'OPEN' && (
                 <Button icon={<EyeOutlined />} onClick={onMarkReviewing} loading={review.isPending}>
                   Mark reviewing
@@ -278,33 +312,76 @@ export default function ReportsPage() {
               <Alert
                 type={selected.status === 'RESOLVED' ? 'success' : 'info'}
                 showIcon
-                title={`This report is ${selected.status.toLowerCase()} — the decision is final.`}
+                title={`This report is ${enumLabel(selected.status).toLowerCase()} — the decision is final.`}
               />
             )}
-            <Descriptions size="small" column={1}>
+            {!selected.subject.exists && (
+              <Alert type="warning" showIcon title="The reported subject no longer exists." />
+            )}
+            {selected.subject.hiddenAt && HIDEABLE.includes(selected.subjectType) && (
+              <VisibilityControls
+                subjectType={selected.subjectType as HideableSubjectType}
+                subjectId={selected.subjectId}
+                subjectLabel="this subject"
+                hidden={{
+                  hiddenAt: selected.subject.hiddenAt,
+                  hiddenReason: null,
+                  hiddenBy: null,
+                }}
+              />
+            )}
+            <Descriptions size="small" column={1} title="Reported content">
+              <Descriptions.Item label="Subject">
+                {selected.subject.title ?? enumLabel(selected.subjectType)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Preview">
+                <Typography.Paragraph
+                  style={{ whiteSpace: 'pre-wrap' }}
+                  className="!mb-0"
+                  data-testid="subject-preview"
+                >
+                  {selected.subject.excerpt ?? '—'}
+                </Typography.Paragraph>
+              </Descriptions.Item>
+            </Descriptions>
+            <Descriptions size="small" column={1} title="Report">
+              <Descriptions.Item label="Reporter">
+                {selected.reporter ? (
+                  <Typography.Link
+                    onClick={() => router.push(`/users/${selected.reporter?.userId}`)}
+                  >
+                    {selected.reporter.displayName ?? selected.reporter.userId}
+                  </Typography.Link>
+                ) : (
+                  '—'
+                )}
+                {selected.reporter && (
+                  <Typography.Text type="secondary">
+                    {' '}
+                    · {enumLabel(selected.reporter.role)}
+                    {selected.reporter.phone ? ` · ${selected.reporter.phone}` : ''}
+                  </Typography.Text>
+                )}
+              </Descriptions.Item>
               <Descriptions.Item label="Priority">
-                <Tag color={PRIORITY_COLORS[selected.priority]}>{selected.priority}</Tag>
+                <Tag color={PRIORITY_COLORS[selected.priority]}>{enumLabel(selected.priority)}</Tag>
                 {selected.flagged && <Tag color="error">flagged</Tag>}
               </Descriptions.Item>
               <Descriptions.Item label="Status">
-                <Tag color={STATUS_COLORS[selected.status]}>{selected.status}</Tag>
+                <Tag color={STATUS_COLORS[selected.status]}>{enumLabel(selected.status)}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Subject">
-                {selected.subjectType} ·{' '}
-                <Typography.Text copyable>{selected.subjectId}</Typography.Text>
-              </Descriptions.Item>
-              <Descriptions.Item label="Reason">{selected.reason}</Descriptions.Item>
+              <Descriptions.Item label="Reason">{enumLabel(selected.reason)}</Descriptions.Item>
               <Descriptions.Item label="Reporter notes">
                 <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }} className="!mb-0">
                   {selected.notes ?? '—'}
                 </Typography.Paragraph>
               </Descriptions.Item>
               <Descriptions.Item label="Filed">
-                {format(new Date(selected.createdAt), DATE_FMT)}
+                {formatDateTime(selected.createdAt)}
               </Descriptions.Item>
               {selected.resolvedAt && (
                 <Descriptions.Item label="Resolved">
-                  {format(new Date(selected.resolvedAt), DATE_FMT)}
+                  {formatDateTime(selected.resolvedAt)}
                 </Descriptions.Item>
               )}
               {selected.resolutionNote && (
@@ -312,6 +389,11 @@ export default function ReportsPage() {
                   {selected.resolutionNote}
                 </Descriptions.Item>
               )}
+              <Descriptions.Item label="Subject id">
+                <Typography.Text copyable className="text-xs">
+                  {selected.subjectId}
+                </Typography.Text>
+              </Descriptions.Item>
             </Descriptions>
           </Space>
         )}
@@ -322,8 +404,8 @@ export default function ReportsPage() {
         open={resolveOpen}
         onCancel={() => setResolveOpen(false)}
         onOk={onResolve}
-        okText="Resolve"
-        okButtonProps={{ loading: resolve.isPending }}
+        okText={action === 'RESOLVE_HIDE_SUBJECT' ? 'Hide & resolve' : 'Resolve'}
+        okButtonProps={{ loading: resolve.isPending, danger: action === 'RESOLVE_HIDE_SUBJECT' }}
         destroyOnHidden
       >
         <Form form={resolveForm} layout="vertical" preserve={false}>
@@ -339,11 +421,33 @@ export default function ReportsPage() {
               }))}
             />
           </Form.Item>
+          {hideEffect && (
+            <Alert
+              type={action === 'DISMISS' ? 'info' : 'warning'}
+              showIcon
+              className="!mb-4"
+              title={hideEffect}
+              data-testid="action-effect"
+            />
+          )}
+          {action && action !== 'DISMISS' && (
+            <Form.Item name="reason" label="Reason (the subject sees this)" rules={reasonRules()}>
+              <Input.TextArea rows={3} maxLength={MODERATION_REASON_MAX_LENGTH} showCount />
+            </Form.Item>
+          )}
           <Form.Item name="resolutionNote" label="Note (internal)" rules={[{ max: 500 }]}>
-            <Input.TextArea rows={3} maxLength={500} showCount />
+            <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
         </Form>
       </Modal>
     </Space>
+  );
+}
+
+export default function ReportsPage() {
+  return (
+    <Suspense>
+      <ReportsQueue />
+    </Suspense>
   );
 }

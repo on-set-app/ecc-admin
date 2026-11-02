@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 
 import { apiRequest } from '@/lib/api';
 import type {
-  ReportListResult,
+  AdminReportListResult,
   ReportPriority,
   ReportStatus,
   ReportView,
@@ -37,7 +37,7 @@ export function useAdminReportsQuery(filters: ReportFilters) {
   return useInfiniteQuery({
     queryKey: REPORT_QUERY_KEYS.list(filters),
     queryFn: ({ pageParam }) =>
-      apiRequest<ReportListResult>(`/admin/reports${buildQuery(filters, pageParam)}`),
+      apiRequest<AdminReportListResult>(`/admin/reports${buildQuery(filters, pageParam)}`),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
