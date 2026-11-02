@@ -3,9 +3,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { apiRequest } from '@/lib/api';
 import type {
   AdminUserDetail,
+  HiddenFilter,
   AdminUserList,
   AdminUserSummary,
-  ReportSubjectType,
   SuspendUserInput,
   UnsuspendUserInput,
   UserRole,
@@ -17,13 +17,12 @@ export const USER_QUERY_KEYS = {
   all: ['admin', 'users'] as const,
   list: (filters: UserListFilters) => ['admin', 'users', 'list', filters] as const,
   detail: (id: string) => ['admin', 'users', 'detail', id] as const,
-  resolve: (type: ReportSubjectType, id: string) =>
-    ['admin', 'users', 'resolve', type, id] as const,
 };
 
 export interface UserListFilters {
   q?: string;
   role?: UserRole;
+  hidden?: HiddenFilter;
   page?: number;
   pageSize?: number;
 }
@@ -39,12 +38,14 @@ export function useAdminUsersQuery(filters: UserListFilters) {
   const normalized: UserListFilters = {
     q,
     role: filters.role,
+    hidden: filters.hidden,
     page: filters.page ?? 1,
     pageSize: filters.pageSize ?? ADMIN_USER_LIST_PAGE_SIZE,
   };
   const params = new URLSearchParams();
   if (normalized.q) params.set('q', normalized.q);
   if (normalized.role) params.set('role', normalized.role);
+  if (normalized.hidden) params.set('hidden', normalized.hidden);
   params.set('page', String(normalized.page));
   params.set('pageSize', String(normalized.pageSize));
 
@@ -110,13 +111,4 @@ export function useRestoreUserMutation() {
     mutationFn: (id: string) => restoreUser(id),
     onSuccess: (_data, id) => invalidate(id),
   });
-}
-
-/** Report subject → the person behind it (404 when the subject is gone). */
-export function resolveReportSubject(
-  subjectType: ReportSubjectType,
-  subjectId: string,
-): Promise<AdminUserSummary> {
-  const params = new URLSearchParams({ subjectType, subjectId });
-  return apiRequest<AdminUserSummary>(`/admin/users/resolve?${params.toString()}`);
 }

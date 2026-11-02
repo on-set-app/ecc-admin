@@ -21,9 +21,13 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 import { useAdminUserDetailQuery } from '@/api/users';
+import { VisibilityControls } from '@/components/moderation/VisibilityControls';
 import { MediaGallery } from '@/components/users/MediaGallery';
 import { RestoreControls } from '@/components/users/RestoreControls';
 import { SuspensionControls } from '@/components/users/SuspensionControls';
+import { formatCalendarDate } from '@/lib/dates';
+import { errorText } from '@/lib/errors';
+import { enumLabel } from '@/lib/labels';
 import type {
   AdminUserApplicationRow,
   AdminUserBookingRow,
@@ -34,34 +38,39 @@ import type {
 
 const DATE_FMT = 'd MMM yyyy HH:mm';
 const fmt = (d: string | null | undefined) => (d ? format(new Date(d), DATE_FMT) : '—');
+const enumTag = (v: string) => <Tag>{enumLabel(v)}</Tag>;
 
 const reportColumns: ColumnsType<ReportView> = [
-  { title: 'Reason', dataIndex: 'reason', key: 'reason' },
-  { title: 'Subject', key: 'subject', render: (_, r) => `${r.subjectType} · ${r.subjectId}` },
+  { title: 'Reason', dataIndex: 'reason', key: 'reason', render: enumLabel },
+  {
+    title: 'Subject',
+    key: 'subject',
+    render: (_, r) => `${enumLabel(r.subjectType)} · ${r.subjectId}`,
+  },
   {
     title: 'Priority',
     dataIndex: 'priority',
     key: 'priority',
     width: 100,
-    render: (p) => <Tag>{p}</Tag>,
+    render: enumTag,
   },
   {
     title: 'Status',
     dataIndex: 'status',
     key: 'status',
     width: 110,
-    render: (s) => <Tag>{s}</Tag>,
+    render: enumTag,
   },
   { title: 'Filed', dataIndex: 'createdAt', key: 'createdAt', width: 160, render: fmt },
 ];
 const verificationColumns: ColumnsType<VerificationView> = [
-  { title: 'Kind', dataIndex: 'kind', key: 'kind' },
+  { title: 'Kind', dataIndex: 'kind', key: 'kind', render: enumLabel },
   {
     title: 'Status',
     dataIndex: 'status',
     key: 'status',
     width: 110,
-    render: (s) => <Tag>{s}</Tag>,
+    render: enumTag,
   },
   { title: 'Submitted', dataIndex: 'createdAt', key: 'createdAt', width: 160, render: fmt },
   { title: 'Reviewed', dataIndex: 'reviewedAt', key: 'reviewedAt', width: 160, render: fmt },
@@ -84,7 +93,7 @@ const projectColumns: ColumnsType<ProjectView> = [
     dataIndex: 'status',
     key: 'status',
     width: 140,
-    render: (s) => <Tag>{s}</Tag>,
+    render: enumTag,
   },
   { title: 'Roles', key: 'roles', width: 80, render: (_, p) => p.roles.length },
   { title: 'Created', dataIndex: 'createdAt', key: 'createdAt', width: 160, render: fmt },
@@ -101,7 +110,7 @@ const applicationColumns: ColumnsType<AdminUserApplicationRow> = [
     dataIndex: 'status',
     key: 'status',
     width: 140,
-    render: (s) => <Tag>{s}</Tag>,
+    render: enumTag,
   },
   { title: 'Applied', dataIndex: 'createdAt', key: 'createdAt', width: 160, render: fmt },
 ];
@@ -118,7 +127,7 @@ const bookingColumns: ColumnsType<AdminUserBookingRow> = [
     dataIndex: 'status',
     key: 'status',
     width: 140,
-    render: (s) => <Tag>{s}</Tag>,
+    render: enumTag,
   },
   { title: 'Issued', dataIndex: 'issuedAt', key: 'issuedAt', width: 160, render: fmt },
 ];
@@ -134,7 +143,7 @@ export default function UserDetailPage() {
         type="error"
         showIcon
         title="Could not load this user"
-        description={String(detail.error ?? '')}
+        description={errorText(detail.error)}
         action={<Link href="/users">Back to search</Link>}
       />
     );
@@ -155,10 +164,13 @@ export default function UserDetailPage() {
             {name}
           </Typography.Title>
           <Space size="small">
-            <Tag>{user.role}</Tag>
+            <Tag>{enumLabel(user.role)}</Tag>
             {user.verified ? <Tag color="success">verified</Tag> : <Tag>unverified</Tag>}
             {user.deletedAt && <Tag color="error">deleted {fmt(user.deletedAt)}</Tag>}
             {user.suspendedAt && <Tag color="warning">suspended</Tag>}
+            {(talentProfile?.hiddenAt || producerProfile?.hiddenAt) && (
+              <Tag color="error">profile hidden</Tag>
+            )}
           </Space>
         </Space>
         {user.deletedAt ? <RestoreControls user={user} /> : <SuspensionControls user={user} />}
@@ -176,7 +188,7 @@ export default function UserDetailPage() {
               <Descriptions.Item label="Email">{user.email ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="Joined">{fmt(user.createdAt)}</Descriptions.Item>
               <Descriptions.Item label="Latest verification">
-                {latestVerificationStatus ?? 'none'}
+                {latestVerificationStatus ? enumLabel(latestVerificationStatus) : 'none'}
               </Descriptions.Item>
             </Descriptions>
           </Card>
@@ -187,7 +199,44 @@ export default function UserDetailPage() {
               talentProfile ? 'Talent profile' : producerProfile ? 'Producer profile' : 'Profile'
             }
             size="small"
+            extra={
+              talentProfile && !talentProfile.hiddenAt ? (
+                <VisibilityControls
+                  subjectType="TALENT_PROFILE"
+                  subjectId={talentProfile.id}
+                  subjectLabel="this talent profile"
+                  hidden={talentProfile}
+                />
+              ) : producerProfile && !producerProfile.hiddenAt ? (
+                <VisibilityControls
+                  subjectType="PRODUCER_PROFILE"
+                  subjectId={producerProfile.id}
+                  subjectLabel="this producer profile"
+                  hidden={producerProfile}
+                />
+              ) : null
+            }
           >
+            {talentProfile?.hiddenAt && (
+              <div className="mb-3">
+                <VisibilityControls
+                  subjectType="TALENT_PROFILE"
+                  subjectId={talentProfile.id}
+                  subjectLabel="this talent profile"
+                  hidden={talentProfile}
+                />
+              </div>
+            )}
+            {producerProfile?.hiddenAt && (
+              <div className="mb-3">
+                <VisibilityControls
+                  subjectType="PRODUCER_PROFILE"
+                  subjectId={producerProfile.id}
+                  subjectLabel="this producer profile"
+                  hidden={producerProfile}
+                />
+              </div>
+            )}
             {talentProfile && (
               <Descriptions size="small" column={2}>
                 <Descriptions.Item label="Display name">
@@ -199,10 +248,15 @@ export default function UserDetailPage() {
                 <Descriptions.Item label="Location">
                   {talentProfile.city}, {talentProfile.governorate}
                 </Descriptions.Item>
-                <Descriptions.Item label="Born">{fmt(talentProfile.dob)}</Descriptions.Item>
+                <Descriptions.Item label="Born">
+                  {formatCalendarDate(talentProfile.dob)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Visibility">
+                  {enumLabel(talentProfile.visibility)}
+                </Descriptions.Item>
                 <Descriptions.Item label="Categories" span={2}>
                   {talentProfile.categories.map((c) => (
-                    <Tag key={c}>{c}</Tag>
+                    <Tag key={c}>{enumLabel(c)}</Tag>
                   ))}
                 </Descriptions.Item>
               </Descriptions>
@@ -210,7 +264,9 @@ export default function UserDetailPage() {
             {producerProfile && (
               <Descriptions size="small" column={2}>
                 <Descriptions.Item label="Company">{producerProfile.companyName}</Descriptions.Item>
-                <Descriptions.Item label="Type">{producerProfile.companyType}</Descriptions.Item>
+                <Descriptions.Item label="Type">
+                  {enumLabel(producerProfile.companyType)}
+                </Descriptions.Item>
                 <Descriptions.Item label="Location">
                   {producerProfile.city}, {producerProfile.governorate}
                 </Descriptions.Item>
