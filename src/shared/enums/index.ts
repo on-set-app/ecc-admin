@@ -9,9 +9,12 @@ export const Roles = {
 export const GenderValues = ["MALE", "FEMALE", "OTHER"] as const;
 export type Gender = (typeof GenderValues)[number];
 
-// Production round 1 (decision 4) — what a ROLE can ask for. Talent-side
-// Gender (with OTHER) is untouched.
-export const RoleGenderValues = ["MALE", "FEMALE"] as const satisfies readonly Gender[];
+// Production round 1 (decision 4) — what a ROLE can ask for. A casting call
+// targets men or women; the talent-side Gender enum (with OTHER) is untouched.
+export const RoleGenderValues = [
+  "MALE",
+  "FEMALE",
+] as const satisfies readonly Gender[];
 export type RoleGender = (typeof RoleGenderValues)[number];
 
 export const VerificationStatusValues = [
@@ -216,8 +219,9 @@ export const ProjectTypeValues = [
 ] as const;
 export type ProjectType = (typeof ProjectTypeValues)[number];
 
-// Production round 1 (decision 3) — RANGE: every day shootStart..shootEnd.
-// DAYS: only Project.shootDays; shootStart/shootEnd derived = first/last day.
+// Production round 1 (decision 3) — RANGE: every day from shootStart to
+// shootEnd. DAYS: only Project.shootDays; shootStart/shootEnd are derived =
+// first/last day so every window-based sweep keeps working.
 export const ShootModeValues = ["RANGE", "DAYS"] as const;
 export type ShootMode = (typeof ShootModeValues)[number];
 export const ShootModes = {
@@ -238,8 +242,12 @@ export const PayStatusValues = [
 export type PayStatus = (typeof PayStatusValues)[number];
 
 // Production round 1 (decision 6) — what a producer can WRITE on a role.
-// Views still carry the full PayStatus enum.
-export const RolePayStatusValues = ["PAID", "UNPAID"] as const satisfies readonly PayStatus[];
+// DEFERRED/BARTER stay in PayStatusValues because views still read the full
+// enum (legacy rows were migrated to UNPAID, but the PG enum keeps them).
+export const RolePayStatusValues = [
+  "PAID",
+  "UNPAID",
+] as const satisfies readonly PayStatus[];
 export type RolePayStatus = (typeof RolePayStatusValues)[number];
 
 // ON-SET Phase 7 — discover feed ordering. MATCH ranks by role fit (see
@@ -334,6 +342,8 @@ export const NotificationTypeValues = [
   "INVITE_RECEIVED",
   // Sprint 10: a newly-published role matches the talent's categories.
   "ROLE_MATCHED",
+  // Decision G: a live project's shoot dates moved.
+  "PROJECT_DATES_CHANGED",
   // Sprint 11: producer requested a self-tape from an applicant.
   "TAPE_REQUESTED",
   // Sprint 11: talent submitted the requested self-tape.
@@ -354,6 +364,13 @@ export const NotificationTypeValues = [
   "SHOOT_REMINDER", // T-2 days before a confirmed shoot
   "SHOOT_TODAY", // shoot-day morning, carries the address
   "RATING_REMINDER", // nudge to review a counterparty after completion
+  // QA 2026-11-02: moderation outcomes, written by the admin back office.
+  "PROJECT_APPROVED", // a producer's project passed review
+  "PROJECT_REJECTED", // a producer's project was rejected, with the reason
+  "MODERATION_WARNING", // a report against the user was upheld with a warning
+  "CONTENT_HIDDEN", // an admin hid the user's profile or project
+  "CONTENT_RESTORED", // an admin unhid it
+  "REPORT_RESOLVED", // the reporter's report reached a decision
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -370,6 +387,7 @@ export const NotificationTypes = {
   ReviewReceived: "REVIEW_RECEIVED",
   InviteReceived: "INVITE_RECEIVED",
   RoleMatched: "ROLE_MATCHED",
+  ProjectDatesChanged: "PROJECT_DATES_CHANGED",
   TapeRequested: "TAPE_REQUESTED",
   TapeSubmitted: "TAPE_SUBMITTED",
   TapeDeclined: "TAPE_DECLINED",
@@ -380,6 +398,12 @@ export const NotificationTypes = {
   ShootReminder: "SHOOT_REMINDER",
   ShootToday: "SHOOT_TODAY",
   RatingReminder: "RATING_REMINDER",
+  ProjectApproved: "PROJECT_APPROVED",
+  ProjectRejected: "PROJECT_REJECTED",
+  ModerationWarning: "MODERATION_WARNING",
+  ContentHidden: "CONTENT_HIDDEN",
+  ContentRestored: "CONTENT_RESTORED",
+  ReportResolved: "REPORT_RESOLVED",
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority -----------------------------------

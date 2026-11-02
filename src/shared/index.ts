@@ -11,3 +11,5 @@ export * from './dto/project';
 export * from './dto/media';
 export * from './dto/admin-project';
 export * from './dto/admin-user';
+export * from './dto/admin-moderation';
+export * from './dto/admin-booking-attention';

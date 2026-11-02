@@ -12,6 +12,8 @@ FILES=(
   dto/name.ts
   dto/auth.ts
   dto/admin-auth.ts
+  dto/admin-moderation.ts
+  dto/admin-booking-attention.ts
   dto/admin-project.ts
   dto/admin-user.ts
   dto/report.ts
