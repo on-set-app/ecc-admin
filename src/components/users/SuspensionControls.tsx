@@ -7,7 +7,8 @@ import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { useSuspendUserMutation, useUnsuspendUserMutation } from '@/api/users';
-import { ApiError } from '@/lib/api';
+import { reasonRules } from '@/components/moderation/reasonRules';
+import { errorText, isConflict } from '@/lib/errors';
 import {
   SUSPENSION_REASON_MAX_LENGTH,
   SUSPENSION_REASON_MIN_LENGTH,
@@ -15,13 +16,24 @@ import {
   type SuspendUserInput,
 } from '@/shared';
 
-function errorMessage(e: unknown): string {
-  if (e instanceof ApiError && e.status === 409) return e.message;
-  return e instanceof ApiError ? e.message : 'Request failed';
-}
+const errorMessage = errorText;
 
 interface SuspensionControlsProps {
   user: AdminUserSummary;
+}
+
+/** The suspension notice, shown even when the account was later deleted. */
+export function SuspensionNotice({ user }: SuspensionControlsProps) {
+  if (!user.suspendedAt) return null;
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      data-testid="suspension-notice"
+      title={`Suspended since ${format(new Date(user.suspendedAt), 'd MMM yyyy HH:mm')}`}
+      description={user.suspensionReason ?? 'No reason recorded'}
+    />
+  );
 }
 
 /**
@@ -49,13 +61,16 @@ export function SuspensionControls({ user }: SuspensionControlsProps) {
         return;
       }
       await toast
-        .promise(suspend.mutateAsync({ id: user.id, input }), {
+        .promise(suspend.mutateAsync({ id: user.id, input: { reason: input.reason.trim() } }), {
           loading: 'Suspending…',
           success: 'Account suspended — writes are now refused',
           error: errorMessage,
         })
         .then(() => setOpen(false))
-        .catch(() => undefined);
+        // A 409 (already suspended by someone else) must not leave it open.
+        .catch((e: unknown) => {
+          if (isConflict(e)) setOpen(false);
+        });
     } finally {
       submittingRef.current = false;
     }
@@ -72,14 +87,7 @@ export function SuspensionControls({ user }: SuspensionControlsProps) {
 
   return (
     <Space orientation="vertical" size="small" className="w-full" data-testid="suspension-controls">
-      {user.suspendedAt && (
-        <Alert
-          type="warning"
-          showIcon
-          title={`Suspended since ${format(new Date(user.suspendedAt), 'd MMM yyyy HH:mm')}`}
-          description={user.suspensionReason ?? 'No reason recorded'}
-        />
-      )}
+      <SuspensionNotice user={user} />
       {user.suspendedAt ? (
         <Popconfirm
           title="Lift the suspension?"
@@ -116,14 +124,7 @@ export function SuspensionControls({ user }: SuspensionControlsProps) {
           <Form.Item
             name="reason"
             label="Reason (shown to the user)"
-            rules={[
-              { required: true, message: 'A reason is required' },
-              {
-                min: SUSPENSION_REASON_MIN_LENGTH,
-                max: SUSPENSION_REASON_MAX_LENGTH,
-                message: `${SUSPENSION_REASON_MIN_LENGTH}–${SUSPENSION_REASON_MAX_LENGTH} characters`,
-              },
-            ]}
+            rules={reasonRules(SUSPENSION_REASON_MIN_LENGTH, SUSPENSION_REASON_MAX_LENGTH)}
           >
             <Input.TextArea rows={4} maxLength={SUSPENSION_REASON_MAX_LENGTH} showCount />
           </Form.Item>
