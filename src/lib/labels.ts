@@ -30,6 +30,8 @@ export const ENUM_LABELS: Readonly<Record<string, string>> = {
   DISMISS: 'Dismiss',
   RESOLVE_WARN: 'Warn',
   RESOLVE_HIDE_SUBJECT: 'Hide subject',
+  // Booking-attention reasons
+  MINOR_ROLE: 'Role for under-18s',
   // Pay
   PAID: 'Paid',
   UNPAID: 'Unpaid',

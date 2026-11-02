@@ -14,6 +14,7 @@ FILES=(
   dto/common.ts
   dto/name.ts
   dto/auth.ts
+  dto/phone.ts
   dto/admin-auth.ts
   dto/admin-moderation.ts
   dto/admin-booking-attention.ts
