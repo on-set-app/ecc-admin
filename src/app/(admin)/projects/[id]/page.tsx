@@ -39,6 +39,7 @@ import { SignalsCard } from '@/components/projects/SignalsCard';
 import { formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
 import { enumLabel } from '@/lib/labels';
+import { formatShoot } from '@/lib/shoot';
 import type { RejectProjectInput, RoleView } from '@/shared';
 
 const DATE_FMT = 'd MMM yyyy';
@@ -245,7 +246,7 @@ export default function ProjectReviewPage() {
               </Typography.Paragraph>
               <Descriptions size="small" column={2}>
                 <Descriptions.Item label="Shoot">
-                  {fmtDate(project.shootStart)} → {fmtDate(project.shootEnd)}
+                  {formatShoot(project)}
                 </Descriptions.Item>
                 <Descriptions.Item label="Apply by">
                   {fmtDate(project.applyDeadline)}
