@@ -7,18 +7,24 @@
 
 /* ---------- Sidebar ---------- */
 
+/* The column itself stretches with the page (so its surface and hairline
+   always reach the bottom); its contents stick to the viewport with their
+   own scroll, which keeps "Collapse" pinned to the bottom edge. */
 .sidebar {
-  position: sticky !important;
-  top: 0;
-  height: 100vh;
+  align-self: stretch;
+  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--surface) !important;
   border-right: 1px solid var(--border);
 }
 
 .sidebarInner {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
 }
 
 .brand {
@@ -68,7 +74,9 @@
 
 .nav {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 12px 16px;
 }
 
@@ -187,6 +195,7 @@
 }
 
 .collapseButton {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
