@@ -1,10 +1,14 @@
-import { ComingNext } from '@/components/layout/ComingNext';
+'use client';
 
-export default function TeamPage() {
+import { Suspense } from 'react';
+
+import { TeamPage } from '@/components/team/TeamPage';
+
+// useSearchParams (the ?range= URL state) needs a Suspense boundary.
+export default function Team() {
   return (
-    <ComingNext
-      title="Team"
-      summary="Decision speed per queue against SLA, each operator’s decisions, and when the team works through the week."
-    />
+    <Suspense>
+      <TeamPage />
+    </Suspense>
   );
 }
