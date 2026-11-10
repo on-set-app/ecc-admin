@@ -181,10 +181,16 @@
   transform: translateX(-50%);
   color: var(--text-tertiary);
   font-size: 10px;
+  white-space: nowrap;
 }
 
 .speedAxisTrack > span:first-child {
   transform: none;
+}
+
+/* The end tick sits at 100%: anchor it right so it never wraps or overflows. */
+.speedAxisTrack > span:last-child {
+  transform: translateX(-100%);
 }
 
 .speedLegend {
