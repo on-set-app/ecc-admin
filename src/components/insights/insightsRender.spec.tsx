@@ -10,7 +10,7 @@ vi.mock('motion/react', async (importOriginal) => {
   return { ...actual, useReducedMotion: () => true };
 });
 
-import { stepLink } from './Funnel';
+import { funnelStepNote } from './Funnel';
 import { HexMap } from './HexMap';
 
 const geo: MetricsGeo = {
@@ -86,11 +86,38 @@ describe('DecisionHeatmap', () => {
   });
 });
 
-describe('funnel step links', () => {
-  it('reads roles → applications as a ratio and later steps as conversion', () => {
-    expect(stepLink('rolesOpened', 62, 388, 625.8)).toBe('6.3 per role opened');
-    expect(stepLink('rolesOpened', 0, 5, null)).toBe('—');
-    expect(stepLink('applications', 388, 96, 24.7)).toBe('25% of applications');
-    expect(stepLink('bookingsIssued', 0, 0, null)).toBe('— of offers sent');
+describe('funnel step notes', () => {
+  const steps = (values: number[]) =>
+    (
+      [
+        'rolesOpened',
+        'applications',
+        'shortlisted',
+        'bookingsIssued',
+        'bookingsAccepted',
+        'bookingsCompleted',
+      ] as const
+    ).map((key, i) => ({ key, value: values[i] }));
+
+  it('measures applications per role and offers against applications (they can skip the shortlist)', () => {
+    // Real dev data: 49 offers from 44 shortlisted used to read "111% of shortlisted".
+    const s = steps([66, 88, 44, 49, 25, 1]);
+    expect(funnelStepNote('rolesOpened', s)).toBeNull();
+    expect(funnelStepNote('applications', s)).toBe('1.3 per role opened');
+    expect(funnelStepNote('shortlisted', s)).toBe('50% of applications');
+    expect(funnelStepNote('bookingsIssued', s)).toBe('56% of applications');
+    expect(funnelStepNote('bookingsAccepted', s)).toBe('51% of offers sent');
+    expect(funnelStepNote('bookingsCompleted', s)).toBe('4% of offers accepted');
+  });
+
+  it('never shows a share above 100%', () => {
+    const s = steps([10, 20, 5, 4, 6, 1]);
+    expect(funnelStepNote('bookingsAccepted', s)).toBe('×1.5 vs offers sent');
+  });
+
+  it('says nothing against an empty base', () => {
+    const s = steps([0, 3, 0, 0, 0, 0]);
+    expect(funnelStepNote('applications', s)).toBeNull();
+    expect(funnelStepNote('bookingsAccepted', s)).toBeNull();
   });
 });

@@ -8,7 +8,6 @@ import { ActivityRow } from '@/components/activity/ActivityRow';
 import { useChartTheme } from '@/components/charts';
 import { EASE_OUT, ENTRANCE_SECONDS, RISE_PX, STAGGER_SECONDS } from '@/components/motion';
 import { newActivityIds } from '@/lib/activity';
-import { useNow } from '@/lib/useNow';
 import type { ActivityItem } from '@/shared';
 
 import styles from './CommandCenter.module.css';
@@ -66,7 +65,6 @@ function FeedList({ items }: { items: ActivityItem[] }) {
   const [initialIds] = useState(() => new Set(items.map((i) => i.id)));
   const fresh = newActivityIds(initialIds, items);
   const theme = useChartTheme();
-  const now = useNow();
 
   return (
     <ul className={styles.feed}>
@@ -90,7 +88,7 @@ function FeedList({ items }: { items: ActivityItem[] }) {
               backgroundColor: { duration: isFresh ? WASH_SECONDS : 0, ease: 'easeOut' },
             }}
           >
-            <ActivityRow item={item} now={now} />
+            <ActivityRow item={item} />
           </motion.li>
         );
       })}

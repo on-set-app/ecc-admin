@@ -24,13 +24,12 @@ export function needsYouLine(summary: NeedsYouSummary): string {
 
 export function CommandCenter() {
   const queues = useQueuesQuery();
-  const now = useNow();
   const summary = queues.data ? summarizeNeedsYou(queues.data.queues) : null;
 
   return (
     <div className={styles.page}>
       <header className={styles.intro}>
-        <p className={`${styles.introSlate} slate-caps`}>{formatCairoDaySlate(now)} · Cairo</p>
+        <TodaySlate />
         <h1 className={styles.title}>Command Center</h1>
         <p className={styles.lede} aria-live="polite">
           {summary ? needsYouLine(summary) : ' '}
@@ -54,12 +53,7 @@ export function CommandCenter() {
           <Stagger className={styles.queueGrid}>
             {orderQueues(queues.data.queues).map((queue, index) => (
               <StaggerItem key={queue.key} className={styles.queueCell}>
-                <QueueCard
-                  queue={queue}
-                  index={index}
-                  now={now}
-                  focus={summary?.focus === queue.key}
-                />
+                <QueueCard queue={queue} index={index} focus={summary?.focus === queue.key} />
               </StaggerItem>
             ))}
           </Stagger>
@@ -72,4 +66,10 @@ export function CommandCenter() {
       </div>
     </div>
   );
+}
+
+/** "TUE 10 NOV · CAIRO" — a leaf, so the 30 s clock only re-renders this line. */
+function TodaySlate() {
+  const now = useNow();
+  return <p className={`${styles.introSlate} slate-caps`}>{formatCairoDaySlate(now)} · Cairo</p>;
 }

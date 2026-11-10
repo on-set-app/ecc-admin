@@ -1,8 +1,8 @@
 'use client';
 
 import { EmptyState } from '@/components/metrics/States';
-import { formatAge } from '@/lib/time';
-import { useNow } from '@/lib/useNow';
+import { Age } from '@/components/text/Age';
+import { Bidi } from '@/components/text/Bidi';
 import type { TeamOperator } from '@/shared';
 
 import styles from './Team.module.css';
@@ -10,7 +10,6 @@ import styles from './Team.module.css';
 const ID_PREVIEW = 8;
 
 export function OperatorsTable({ operators }: { operators: readonly TeamOperator[] }) {
-  const now = useNow();
   if (operators.length === 0) {
     return <EmptyState>No operator decisions in this range.</EmptyState>;
   }
@@ -47,7 +46,9 @@ export function OperatorsTable({ operators }: { operators: readonly TeamOperator
                     {(op.email ?? '?').charAt(0).toUpperCase()}
                   </span>
                   <span className={styles.operatorName}>
-                    {op.email ?? (
+                    {op.email ? (
+                      <Bidi>{op.email}</Bidi>
+                    ) : (
                       <span className="slate-caps">{op.userId.slice(0, ID_PREVIEW)}</span>
                     )}
                   </span>
@@ -57,11 +58,7 @@ export function OperatorsTable({ operators }: { operators: readonly TeamOperator
               <td className={styles.num}>{op.approvals}</td>
               <td className={styles.num}>{op.rejections}</td>
               <td className={`${styles.num} slate-caps ${styles.muted}`}>
-                {op.lastActiveAt ? (
-                  <time dateTime={op.lastActiveAt}>{formatAge(op.lastActiveAt, now)} ago</time>
-                ) : (
-                  '—'
-                )}
+                {op.lastActiveAt ? <Age at={op.lastActiveAt} suffix=" ago" /> : '—'}
               </td>
             </tr>
           ))}

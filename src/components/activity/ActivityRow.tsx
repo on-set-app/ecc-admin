@@ -14,8 +14,9 @@ import {
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { Age } from '@/components/text/Age';
+import { Bidi } from '@/components/text/Bidi';
 import { describeActivity, isUrgentItem } from '@/lib/activity';
-import { formatAge } from '@/lib/time';
 import { ActivityKinds, type ActivityItem, type ActivityKind } from '@/shared';
 
 import styles from './ActivityRow.module.css';
@@ -34,13 +35,12 @@ const KIND_ICON: Record<ActivityKind, ReactNode> = {
 
 interface ActivityRowProps {
   item: ActivityItem;
-  now: number;
   unread?: boolean;
   onNavigate?: () => void;
 }
 
 /** One feed line: kind glyph, sentence (names in weight), mono age. */
-export function ActivityRow({ item, now, unread = false, onNavigate }: ActivityRowProps) {
+export function ActivityRow({ item, unread = false, onNavigate }: ActivityRowProps) {
   const sentence = describeActivity(item);
   const urgent = isUrgentItem(item);
 
@@ -50,21 +50,20 @@ export function ActivityRow({ item, now, unread = false, onNavigate }: ActivityR
         {KIND_ICON[item.kind]}
       </span>
       <span className={styles.sentence}>
-        {sentence.parts.map((part, i) =>
-          part.strong ? (
+        {sentence.parts.map((part, i) => {
+          const text = part.isolate ? <Bidi>{part.text}</Bidi> : part.text;
+          return part.strong ? (
             <strong key={i} className={styles.strong}>
-              {part.text}
+              {text}
             </strong>
           ) : (
-            <span key={i}>{part.text}</span>
-          ),
-        )}
+            <span key={i}>{text}</span>
+          );
+        })}
         {urgent && <span className={`${styles.urgent} slate-caps`}>Urgent</span>}
       </span>
       <span className={styles.meta}>
-        <time className={`${styles.age} slate-caps`} dateTime={item.at}>
-          {formatAge(item.at, now)}
-        </time>
+        <Age at={item.at} className={`${styles.age} slate-caps`} />
         {unread && <span className={styles.unreadDot} role="img" aria-label="Unread" />}
       </span>
     </>

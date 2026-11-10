@@ -1,6 +1,11 @@
 import { AntdRegistry } from '@ant-design/nextjs-registry';
 import type { Metadata } from 'next';
-import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from 'next/font/google';
+import {
+  IBM_Plex_Mono,
+  IBM_Plex_Sans,
+  IBM_Plex_Sans_Arabic,
+  IBM_Plex_Sans_Condensed,
+} from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { AppProviders } from '@/components/providers/AppProviders';
@@ -14,6 +19,13 @@ const plexSans = IBM_Plex_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-plex-sans',
+  display: 'swap',
+});
+// Most marketplace content (names, project titles) is Arabic.
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ['arabic'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plex-arabic',
   display: 'swap',
 });
 const plexCondensed = IBM_Plex_Sans_Condensed({
@@ -43,7 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${plexSans.variable} ${plexCondensed.variable} ${plexMono.variable}`}
+      className={`${plexSans.variable} ${plexArabic.variable} ${plexCondensed.variable} ${plexMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />

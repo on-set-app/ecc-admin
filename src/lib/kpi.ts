@@ -50,11 +50,13 @@ export interface KpiDelta {
   direction: DeltaDirection;
   /** Whole-number percent change vs the previous period; null when undefined. */
   pct: number | null;
-  /** "+12%", "−8%", "0%", "New". */
+  /** "+12%", "−8%", "0%", "×41", "New". */
   label: string;
 }
 
 const MINUS = '−';
+/** At or beyond this growth the delta reads as a multiplier. */
+const MULTIPLIER_FROM_PCT = 1000;
 
 export function kpiDelta(value: number, previous: number): KpiDelta {
   if (previous <= 0) {
@@ -64,6 +66,10 @@ export function kpiDelta(value: number, previous: number): KpiDelta {
   }
   const pct = Math.round(((value - previous) / previous) * 100);
   if (pct === 0) return { direction: 'flat', pct: 0, label: '0%' };
+  // "+4000%" is noise; "×41" is the story.
+  if (pct >= MULTIPLIER_FROM_PCT) {
+    return { direction: 'up', pct, label: `×${Math.round(value / previous)}` };
+  }
   return pct > 0
     ? { direction: 'up', pct, label: `+${pct}%` }
     : { direction: 'down', pct, label: `${MINUS}${Math.abs(pct)}%` };

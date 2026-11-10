@@ -10,7 +10,7 @@ import { ActivityRow } from '@/components/activity/ActivityRow';
 import { Stagger, StaggerItem } from '@/components/motion';
 import { isUnread, itemsForTab, NotificationTabs, type NotificationTab } from '@/lib/notifications';
 import { QUEUE_META, summarizeNeedsYou } from '@/lib/queues';
-import { useNow } from '@/lib/useNow';
+import { ROUTES } from '@/lib/routes';
 
 import styles from './NotificationDrawer.module.css';
 import type { NotificationFeed } from './useNotifications';
@@ -32,7 +32,6 @@ interface NotificationDrawerProps {
 
 export function NotificationDrawer({ open, onClose, feed }: NotificationDrawerProps) {
   const [tab, setTab] = useState<NotificationTab>(NotificationTabs.ALL);
-  const now = useNow();
   const visible = itemsForTab(feed.items, tab);
 
   return (
@@ -62,7 +61,8 @@ export function NotificationDrawer({ open, onClose, feed }: NotificationDrawerPr
 
       <NeedsYouBanner onNavigate={onClose} />
 
-      <div className={styles.tabs} role="tablist" aria-label="Filter notifications">
+      {/* Filters, not tabs: toggle buttons keep the keyboard model simple. */}
+      <div className={styles.tabs} role="group" aria-label="Filter notifications">
         {TABS.map((t) => {
           const count = itemsForTab(feed.items, t.key).length;
           const selected = tab === t.key;
@@ -70,8 +70,7 @@ export function NotificationDrawer({ open, onClose, feed }: NotificationDrawerPr
             <button
               key={t.key}
               type="button"
-              role="tab"
-              aria-selected={selected}
+              aria-pressed={selected}
               className={styles.tab}
               onClick={() => setTab(t.key)}
             >
@@ -82,7 +81,7 @@ export function NotificationDrawer({ open, onClose, feed }: NotificationDrawerPr
         })}
       </div>
 
-      <div className={styles.list} role="tabpanel">
+      <div className={styles.list}>
         {feed.isError && !feed.items.length ? (
           <div className={styles.empty}>
             <p>Couldn’t load notifications.</p>
@@ -100,7 +99,6 @@ export function NotificationDrawer({ open, onClose, feed }: NotificationDrawerPr
               <StaggerItem as="li" key={item.id}>
                 <ActivityRow
                   item={item}
-                  now={now}
                   unread={isUnread(item, feed.lastSeenAt)}
                   onNavigate={onClose}
                 />
@@ -114,7 +112,7 @@ export function NotificationDrawer({ open, onClose, feed }: NotificationDrawerPr
         <Button type="text" onClick={feed.markAllRead} disabled={feed.unreadCount === 0}>
           Mark all as read
         </Button>
-        <Link href="/" className={styles.footLink} onClick={onClose}>
+        <Link href={ROUTES.COMMAND_CENTER} className={styles.footLink} onClick={onClose}>
           Command Center →
         </Link>
       </footer>

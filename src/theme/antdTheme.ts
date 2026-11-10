@@ -103,7 +103,7 @@ const INK = '#121212';
 const TALLY = '#E5484D';
 
 const FONT_SANS =
-  'var(--font-plex-sans), "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
+  'var(--font-plex-sans), var(--font-plex-arabic), "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif';
 const FONT_MONO = 'var(--font-plex-mono), "IBM Plex Mono", ui-monospace, Menlo, monospace';
 
 export function buildAntdTheme(resolved: ResolvedTheme): ThemeConfig {

@@ -39,7 +39,7 @@ test('the bell opens the notification drawer with its tabs', async ({ page }) =>
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole('heading', { name: 'Notifications' })).toBeVisible();
   for (const tab of ['All', 'Projects', 'Reports', 'Verifications']) {
-    await expect(drawer.getByRole('tab', { name: new RegExp(`^${tab}`) })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: new RegExp(`^${tab}`) })).toBeVisible();
   }
   await expect(drawer.getByRole('button', { name: 'Mark all as read' })).toBeVisible();
 

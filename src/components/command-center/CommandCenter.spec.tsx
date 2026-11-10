@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { AdminQueue } from '@/shared';
 
@@ -29,8 +29,15 @@ const projects: AdminQueue = {
 };
 
 describe('QueueCard', () => {
+  // Ages come from the shared clock; pin it.
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterAll(() => vi.useRealTimers());
+
   it('shows the count, SLA status, oldest items and the review link', () => {
-    render(<QueueCard queue={projects} index={0} now={NOW} focus />);
+    render(<QueueCard queue={projects} index={0} focus />);
     const card = screen.getByRole('article', { name: 'Projects' });
 
     expect(within(card).getByText('7')).toBeInTheDocument();
@@ -41,7 +48,7 @@ describe('QueueCard', () => {
 
     const crossroads = within(card).getByRole('link', { name: /Crossroads/ });
     expect(crossroads).toHaveAttribute('href', '/projects/p1');
-    expect(within(crossroads).getByText('31H')).toHaveAttribute('data-overdue', 'true');
+    expect(within(crossroads).getByText('31 h')).toHaveAttribute('data-overdue', 'true');
 
     expect(within(card).getByRole('link', { name: 'Review the projects queue' })).toHaveAttribute(
       'href',
@@ -54,7 +61,7 @@ describe('QueueCard', () => {
       <QueueCard
         queue={{ ...projects, key: 'bookingAttention', open: 0, overdue: 0, atRisk: 0, oldest: [] }}
         index={3}
-        now={NOW}
+
         focus={false}
       />,
     );
@@ -67,9 +74,7 @@ describe('QueueCard', () => {
   });
 
   it('flags urgent reports', () => {
-    render(
-      <QueueCard queue={{ ...projects, key: 'reports', urgent: 1 }} index={2} now={NOW} focus />,
-    );
+    render(<QueueCard queue={{ ...projects, key: 'reports', urgent: 1 }} index={2} focus />);
     expect(screen.getByText('1 urgent')).toBeInTheDocument();
   });
 });

@@ -4,7 +4,8 @@ import { motion } from 'motion/react';
 
 import { EmptyState } from '@/components/metrics/States';
 import { EASE_OUT, useReducedMotion } from '@/components/motion';
-import { formatHours, formatPct } from '@/lib/metricsFormat';
+import { formatDuration, formatHourTick } from '@/lib/duration';
+import { formatPct } from '@/lib/metricsFormat';
 import { QUEUE_META, QUEUE_ORDER } from '@/lib/queues';
 import type { MetricsRange, TeamDecisionSpeed } from '@/shared';
 
@@ -55,14 +56,14 @@ export function SpeedDumbbells({ speed, range }: SpeedDumbbellsProps) {
                 role="img"
                 aria-label={
                   hasTimes
-                    ? `${label}: median ${formatHours(row.medianHours)}, 90th percentile ${formatHours(
+                    ? `${label}: median ${formatDuration(row.medianHours)}, 90th percentile ${formatDuration(
                         row.p90Hours,
                       )}, SLA ${sla} hours`
                     : `${label}: no decisions in range`
                 }
               >
                 <span className={styles.slaMarker} style={{ left: `${scale(sla)}%` }}>
-                  <span className={`${styles.slaLabel} slate-caps`}>SLA {sla}H</span>
+                  <span className={`${styles.slaLabel} slate-caps`}>SLA {formatHourTick(sla)}</span>
                 </span>
                 {hasTimes ? (
                   <>
@@ -84,7 +85,7 @@ export function SpeedDumbbells({ speed, range }: SpeedDumbbellsProps) {
                       initial={reduced ? false : { opacity: 0, scale: 0.4 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.3, delay: reduced ? 0 : i * ROW_STAGGER_SECONDS }}
-                      title={`Median ${formatHours(row.medianHours)}`}
+                      title={`Median ${formatDuration(row.medianHours)}`}
                     />
                     <motion.span
                       className={styles.dotP90}
@@ -96,7 +97,7 @@ export function SpeedDumbbells({ speed, range }: SpeedDumbbellsProps) {
                         duration: 0.3,
                         delay: reduced ? 0 : 0.15 + GROW_SECONDS * 0.8 + i * ROW_STAGGER_SECONDS,
                       }}
-                      title={`90th percentile ${formatHours(row.p90Hours)}`}
+                      title={`90th percentile ${formatDuration(row.p90Hours)}`}
                     />
                   </>
                 ) : (
@@ -111,7 +112,7 @@ export function SpeedDumbbells({ speed, range }: SpeedDumbbellsProps) {
                 <span className={`${styles.speedPctCaption} slate-caps`}>within SLA</span>
                 {hasTimes && (
                   <span className={`${styles.speedTimes} slate-caps`}>
-                    {formatHours(row.medianHours)} · {formatHours(row.p90Hours)}
+                    {formatDuration(row.medianHours)} · {formatDuration(row.p90Hours)}
                   </span>
                 )}
               </div>
@@ -125,7 +126,7 @@ export function SpeedDumbbells({ speed, range }: SpeedDumbbellsProps) {
         <span className={styles.speedAxisTrack}>
           {ticks.map((t) => (
             <span key={t} className="slate-caps" style={{ left: `${scale(t)}%` }}>
-              {t}H
+              {formatHourTick(t)}
             </span>
           ))}
         </span>

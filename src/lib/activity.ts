@@ -1,3 +1,4 @@
+import { subjectPath } from '@/lib/routes';
 import {
   ActivityKinds,
   NOTIFYING_ACTIVITY_KINDS,
@@ -17,6 +18,8 @@ export interface SentencePart {
   text: string;
   /** A name or title: rendered in the row-title weight. */
   strong?: boolean;
+  /** Came from the API (names, titles — often Arabic): render bidi-isolated. */
+  isolate?: boolean;
 }
 
 export interface ActivitySentence {
@@ -27,8 +30,12 @@ export interface ActivitySentence {
   href: string | null;
 }
 
-const strong = (text: string): SentencePart => ({ text, strong: true });
+/** An API-sourced name or title. */
+const strong = (text: string): SentencePart => ({ text, strong: true, isolate: true });
+/** Fixed English wording. */
 const plain = (text: string): SentencePart => ({ text });
+/** API-sourced detail in the regular weight. */
+const detail = (text: string): SentencePart => ({ text, isolate: true });
 
 /** Audit action → what the admin did, phrased to precede the target. */
 const ADMIN_ACTION_VERBS: Record<AdminDecisionAction, string> = {
@@ -60,20 +67,7 @@ function adminVerb(action: string | null): string {
 }
 
 export function activityHref(subject: ActivityItem['subject']): string | null {
-  if (!subject) return null;
-  const id = encodeURIComponent(subject.id);
-  switch (subject.type) {
-    case 'user':
-      return `/users/${id}`;
-    case 'project':
-      return `/projects/${id}`;
-    case 'report':
-      return '/reports';
-    case 'verification':
-      return '/verifications';
-    default:
-      return null;
-  }
+  return subject ? subjectPath(subject.type, subject.id) : null;
 }
 
 function sentenceParts(item: ActivityItem): SentencePart[] {
@@ -117,7 +111,7 @@ function sentenceParts(item: ActivityItem): SentencePart[] {
       return [
         actor ? strong(actor) : plain('Someone'),
         plain(' asked to be verified'),
-        ...(target ? [plain(' · '), plain(target)] : []),
+        ...(target ? [plain(' · '), detail(target)] : []),
       ];
     case ActivityKinds.ADMIN_ACTION:
       return [

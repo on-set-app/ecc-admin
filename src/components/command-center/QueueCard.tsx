@@ -6,7 +6,10 @@ import Link from 'next/link';
 import { SegmentPills } from '@/components/charts';
 import { CountUp } from '@/components/motion';
 import { QUEUE_META, queueStatusLine } from '@/lib/queues';
-import { formatAge } from '@/lib/time';
+import { Age } from '@/components/text/Age';
+import { Bidi } from '@/components/text/Bidi';
+import { formatHourTick } from '@/lib/duration';
+import { projectPath } from '@/lib/routes';
 import { AdminQueueKeys, type AdminQueue, type AdminQueuePreview } from '@/shared';
 
 import styles from './CommandCenter.module.css';
@@ -15,18 +18,15 @@ import { SkeletonBar } from '@/components/metrics/States';
 interface QueueCardProps {
   queue: AdminQueue;
   index: number;
-  now: number;
   /** The one queue that most needs the operator gets the amber action. */
   focus: boolean;
 }
 
 function previewHref(queue: AdminQueue, item: AdminQueuePreview): string {
-  return queue.key === AdminQueueKeys.PROJECTS
-    ? `/projects/${encodeURIComponent(item.id)}`
-    : QUEUE_META[queue.key].route;
+  return queue.key === AdminQueueKeys.PROJECTS ? projectPath(item.id) : QUEUE_META[queue.key].route;
 }
 
-export function QueueCard({ queue, index, now, focus }: QueueCardProps) {
+export function QueueCard({ queue, index, focus }: QueueCardProps) {
   const meta = QUEUE_META[queue.key];
   const headingId = `queue-${queue.key}`;
   const status = queueStatusLine(queue);
@@ -40,7 +40,9 @@ export function QueueCard({ queue, index, now, focus }: QueueCardProps) {
           </span>
           {meta.slate}
         </h2>
-        <span className={`${styles.queueSla} slate-caps`}>SLA {queue.slaHours}H</span>
+        <span className={`${styles.queueSla} slate-caps`}>
+          SLA {formatHourTick(queue.slaHours)}
+        </span>
       </header>
 
       <div className={styles.queueCountRow}>
@@ -67,17 +69,15 @@ export function QueueCard({ queue, index, now, focus }: QueueCardProps) {
             <li key={item.id}>
               <Link href={previewHref(queue, item)} className={styles.insetRow}>
                 <span className={styles.insetText}>
-                  <span className={styles.insetTitle}>{item.label}</span>
-                  {item.detail && <span className={styles.insetDetail}>{item.detail}</span>}
+                  <Bidi className={styles.insetTitle}>{item.label}</Bidi>
+                  {item.detail && <Bidi className={styles.insetDetail}>{item.detail}</Bidi>}
                 </span>
-                <time
+                <Age
+                  at={item.since}
                   className={`${styles.age} slate-caps`}
                   data-overdue={item.overdue}
-                  dateTime={item.since}
                   title={item.overdue ? 'Overdue' : 'Waiting'}
-                >
-                  {formatAge(item.since, now)}
-                </time>
+                />
                 <RightOutlined className={styles.chevron} aria-hidden="true" />
               </Link>
             </li>

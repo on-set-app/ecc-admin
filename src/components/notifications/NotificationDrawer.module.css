@@ -114,13 +114,13 @@
   color: var(--text-primary);
 }
 
-.tab[aria-selected='true'] {
+.tab[aria-pressed='true'] {
   background: var(--surface);
   color: var(--text-primary);
   font-weight: 600;
 }
 
-[data-theme='dark'] .tab[aria-selected='true'] {
+[data-theme='dark'] .tab[aria-pressed='true'] {
   background: var(--bg);
 }
 

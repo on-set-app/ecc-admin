@@ -47,15 +47,6 @@ export function formatBucketLabel(start: string, bucket: MetricsBucket): string 
   return `${Number(day)} ${monthName}`;
 }
 
-/** Hours as a compact duration: 45M, 5.5H, 26H, 3.2D. */
-export function formatHours(hours: number | null): string {
-  if (hours === null || !Number.isFinite(hours)) return '—';
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}M`;
-  if (hours < 10) return `${Number(hours.toFixed(1))}H`;
-  if (hours < 72) return `${Math.round(hours)}H`;
-  return `${Number((hours / 24).toFixed(1))}D`;
-}
-
 export function formatPct(value: number | null): string {
   return value === null || !Number.isFinite(value) ? '—' : `${Math.round(value)}%`;
 }

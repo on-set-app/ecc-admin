@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   conversionPct,
   formatBucketLabel,
-  formatHours,
   formatPct,
   formatRatio,
   intensity,
@@ -29,18 +28,6 @@ describe('formatBucketLabel', () => {
 
   it('passes through anything unexpected', () => {
     expect(formatBucketLabel('nope', 'day')).toBe('nope');
-  });
-});
-
-describe('formatHours', () => {
-  it('scales from minutes to days', () => {
-    expect(formatHours(0.25)).toBe('15M');
-    expect(formatHours(0.001)).toBe('1M');
-    expect(formatHours(5.46)).toBe('5.5H');
-    expect(formatHours(3)).toBe('3H');
-    expect(formatHours(26.4)).toBe('26H');
-    expect(formatHours(80)).toBe('3.3D');
-    expect(formatHours(null)).toBe('—');
   });
 });
 

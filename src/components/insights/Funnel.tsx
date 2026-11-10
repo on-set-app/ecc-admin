@@ -4,7 +4,8 @@ import { motion } from 'motion/react';
 
 import { EASE_OUT, useReducedMotion } from '@/components/motion';
 import { EmptyState } from '@/components/metrics/States';
-import { conversionPct, formatHours, formatPct, formatRatio } from '@/lib/metricsFormat';
+import { formatDuration } from '@/lib/duration';
+import { conversionPct, formatPct, formatRatio } from '@/lib/metricsFormat';
 import { FunnelStepKeys, type FunnelStepKey, type MetricsFunnel } from '@/shared';
 
 import styles from './Insights.module.css';
@@ -34,8 +35,7 @@ export function Funnel({ funnel }: { funnel: MetricsFunnel }) {
         ) : (
           <ol className={styles.funnelList} key={funnel.range}>
             {funnel.steps.map((step, i) => {
-              const prev = i > 0 ? funnel.steps[i - 1] : null;
-              const conversion = prev ? conversionPct(prev.value, step.value) : null;
+              const note = funnelStepNote(step.key, funnel.steps);
               const share = max > 0 ? step.value / max : 0;
               return (
                 <li key={step.key} className={styles.funnelStep}>
@@ -57,11 +57,7 @@ export function Funnel({ funnel }: { funnel: MetricsFunnel }) {
                       />
                     </span>
                   </div>
-                  {prev && (
-                    <span className={`${styles.funnelConversion} slate-caps`}>
-                      {stepLink(prev.key, prev.value, step.value, conversion)}
-                    </span>
-                  )}
+                  {note && <span className={`${styles.funnelConversion} slate-caps`}>{note}</span>}
                 </li>
               );
             })}
@@ -74,19 +70,41 @@ export function Funnel({ funnel }: { funnel: MetricsFunnel }) {
 }
 
 /**
- * How a step relates to the one before. Roles → applications is a ratio
- * (many people apply to one role), every later step a conversion.
+ * What each step is measured against. Offers can be sent without a
+ * shortlist, so offers compare with applications (else "111% of
+ * shortlisted"); every other step chains to the one before it.
  */
-export function stepLink(
-  prevKey: FunnelStepKey,
-  prevValue: number,
-  value: number,
-  conversion: number | null,
-): string {
-  if (prevKey === FunnelStepKeys.ROLES_OPENED) {
-    return prevValue > 0 ? `${formatRatio(value / prevValue)} per role opened` : '—';
+export const FUNNEL_STEP_BASE: Partial<Record<FunnelStepKey, FunnelStepKey>> = {
+  [FunnelStepKeys.APPLICATIONS]: FunnelStepKeys.ROLES_OPENED,
+  [FunnelStepKeys.SHORTLISTED]: FunnelStepKeys.APPLICATIONS,
+  [FunnelStepKeys.BOOKINGS_ISSUED]: FunnelStepKeys.APPLICATIONS,
+  [FunnelStepKeys.BOOKINGS_ACCEPTED]: FunnelStepKeys.BOOKINGS_ISSUED,
+  [FunnelStepKeys.BOOKINGS_COMPLETED]: FunnelStepKeys.BOOKINGS_ACCEPTED,
+};
+
+const MAX_SHARE_PCT = 100;
+
+/**
+ * The line under a step: "1.3 per role opened" for applications, a
+ * conversion ("56% of applications") for later steps, and never a share
+ * above 100% — that reads "×1.1 vs offers sent" instead.
+ */
+export function funnelStepNote(
+  key: FunnelStepKey,
+  steps: readonly { key: FunnelStepKey; value: number }[],
+): string | null {
+  const baseKey = FUNNEL_STEP_BASE[key];
+  if (!baseKey) return null;
+  const value = steps.find((s) => s.key === key)?.value ?? 0;
+  const base = steps.find((s) => s.key === baseKey)?.value ?? 0;
+  const baseLabel = FUNNEL_STEP_LABELS[baseKey].toLowerCase();
+  if (baseKey === FunnelStepKeys.ROLES_OPENED) {
+    return base > 0 ? `${formatRatio(value / base)} per role opened` : null;
   }
-  return `${formatPct(conversion)} of ${FUNNEL_STEP_LABELS[prevKey].toLowerCase()}`;
+  const pct = conversionPct(base, value);
+  if (pct === null) return null;
+  if (pct > MAX_SHARE_PCT) return `×${formatRatio(value / base)} vs ${baseLabel}`;
+  return `${formatPct(pct)} of ${baseLabel}`;
 }
 
 function HealthFacts({ health }: { health: MetricsFunnel['health'] }) {
@@ -99,7 +117,7 @@ function HealthFacts({ health }: { health: MetricsFunnel['health'] }) {
     {
       label: 'Time to first application',
       hint: 'Median from a role opening',
-      value: formatHours(health.medianHoursToFirstApplication),
+      value: formatDuration(health.medianHoursToFirstApplication),
     },
     {
       label: 'Offer accept rate',
