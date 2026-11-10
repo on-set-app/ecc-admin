@@ -9,6 +9,8 @@ import type {
   ResolveReportInput,
 } from '@/shared';
 
+import { DecisionCues, useDecisionFeedback } from './decisionFeedback';
+
 // /v1/admin/reports — the only cursor-paginated admin list ({ items, nextCursor }).
 // Server orders URGENT first, oldest first within a bucket.
 export const REPORT_PAGE_SIZE = 50;
@@ -62,12 +64,16 @@ export function useReviewReportMutation() {
 
 export function useResolveReportMutation() {
   const invalidate = useInvalidateReports();
+  const decided = useDecisionFeedback();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: ResolveReportInput }) =>
       apiRequest<ReportView>(`/admin/reports/${encodeURIComponent(id)}/resolve`, {
         method: 'POST',
         body: input,
       }),
-    onSuccess: () => invalidate(),
+    onSuccess: () => {
+      decided(DecisionCues.DISMISS);
+      return invalidate();
+    },
   });
 }

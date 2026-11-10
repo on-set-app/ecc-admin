@@ -10,6 +10,8 @@ import type {
   RejectProjectInput,
 } from '@/shared';
 
+import { DecisionCues, useDecisionFeedback } from './decisionFeedback';
+
 // /v1/admin/projects — the review queue, oldest first. The list is a bare
 // array (no pagination yet — see plan M3); default the UI to PENDING_REVIEW.
 export interface ProjectListFilters {
@@ -54,23 +56,31 @@ export function useInvalidateProject() {
 
 export function useApproveProjectMutation() {
   const invalidate = useInvalidateProject();
+  const decided = useDecisionFeedback();
   return useMutation({
     mutationFn: (id: string) =>
       apiRequest<ProjectView>(`/admin/projects/${encodeURIComponent(id)}/approve`, {
         method: 'POST',
       }),
-    onSuccess: (_data, id) => invalidate(id),
+    onSuccess: (_data, id) => {
+      decided(DecisionCues.CONFIRM);
+      return invalidate(id);
+    },
   });
 }
 
 export function useRejectProjectMutation() {
   const invalidate = useInvalidateProject();
+  const decided = useDecisionFeedback();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: RejectProjectInput }) =>
       apiRequest<ProjectView>(`/admin/projects/${encodeURIComponent(id)}/reject`, {
         method: 'POST',
         body: input,
       }),
-    onSuccess: (_data, { id }) => invalidate(id),
+    onSuccess: (_data, { id }) => {
+      decided(DecisionCues.DISMISS);
+      return invalidate(id);
+    },
   });
 }

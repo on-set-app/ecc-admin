@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Toaster } from 'react-hot-toast';
 
 import { createQueryClient } from '@/lib/queryClient';
+import { trackFirstGesture } from '@/lib/sound';
 import { useIsClient, useResolvedTheme } from '@/stores/theme';
 import { buildAntdTheme } from '@/theme/antdTheme';
 
@@ -22,6 +23,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isClient) document.documentElement.setAttribute('data-theme', resolved);
   }, [isClient, resolved]);
+
+  useEffect(() => trackFirstGesture(), []);
 
   return (
     <QueryClientProvider client={queryClient}>
