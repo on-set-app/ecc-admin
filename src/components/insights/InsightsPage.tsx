@@ -4,11 +4,13 @@ import { useFunnelQuery, useGeoQuery, useOverviewQuery } from '@/api/metrics';
 import { Panel, PageHeader } from '@/components/metrics/Panel';
 import panelStyles from '@/components/metrics/Panel.module.css';
 import { RangeSwitch, useMetricsRange } from '@/components/metrics/RangeSwitch';
+import { useSearchParamState } from '@/components/metrics/urlState';
 import { EmptyState, ErrorState, SkeletonBar } from '@/components/metrics/States';
 import { RANGE_PERIOD } from '@/lib/metricsFormat';
 import { KpiKeys, type MetricsOverview } from '@/shared';
 
 import { Funnel } from './Funnel';
+import { MAP_PARAM, parseGeoMetric } from './geoMetric';
 import { HexMap } from './HexMap';
 import styles from './Insights.module.css';
 import { KpiTiles } from './KpiTiles';
@@ -19,6 +21,7 @@ export function InsightsPage() {
   const overview = useOverviewQuery(range);
   const funnel = useFunnelQuery(range);
   const geo = useGeoQuery();
+  const [mapMetric, setMapMetric] = useSearchParamState(MAP_PARAM, parseGeoMetric);
   const period = RANGE_PERIOD[range];
 
   return (
@@ -96,7 +99,7 @@ export function InsightsPage() {
               retrying={geo.isFetching}
             />
           ) : geo.data ? (
-            <HexMap geo={geo.data} />
+            <HexMap geo={geo.data} metric={mapMetric} onMetricChange={setMapMetric} />
           ) : (
             <div className={styles.loadingBlock} aria-busy="true">
               <SkeletonBar width="100%" height={360} />

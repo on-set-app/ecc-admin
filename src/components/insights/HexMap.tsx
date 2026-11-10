@@ -5,30 +5,15 @@ import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useChartTheme } from '@/components/charts';
-import { mixHex, sequentialColor, textOn } from '@/components/charts/colorScale';
+import { rampStops, sequentialColor, textOn } from '@/components/charts/colorScale';
 import { EmptyState } from '@/components/metrics/States';
 import { EASE_OUT, useReducedMotion } from '@/components/motion';
-import type { MetricsGeo, MetricsGeoRow } from '@/shared';
+import type { MetricsGeo } from '@/shared';
 import type { EgyptGovernorate } from '@/shared/taxonomy/egypt';
 
 import { EGYPT_HEX_LAYOUT, hexCenter, hexDistance, hexPoints } from './egyptHexLayout';
+import { GEO_METRIC_FIELD, GEO_METRIC_LABELS, GeoMetricValues, type GeoMetric } from './geoMetric';
 import styles from './Insights.module.css';
-
-export const GeoMetrics = {
-  TALENT: 'talent',
-  PRODUCERS: 'producers',
-  LIVE_PROJECTS: 'liveProjects',
-} as const satisfies Record<string, keyof Omit<MetricsGeoRow, 'governorate'>>;
-export type GeoMetric = (typeof GeoMetrics)[keyof typeof GeoMetrics];
-
-const METRIC_LABELS: Record<GeoMetric, { label: string; noun: (n: number) => string }> = {
-  talent: { label: 'Talent', noun: () => 'talent' },
-  producers: { label: 'Producers', noun: (n) => (n === 1 ? 'producer' : 'producers') },
-  liveProjects: {
-    label: 'Live projects',
-    noun: (n) => (n === 1 ? 'live project' : 'live projects'),
-  },
-};
 
 /** Cell circumradius in viewBox units; the SVG scales to its column. */
 const CELL = 30;
@@ -57,8 +42,14 @@ const MAX_Y = Math.max(...CELLS.map((c) => c.cy)) + CELL + GAP;
 const VIEW_W = MAX_X - MIN_X;
 const VIEW_H = MAX_Y - MIN_Y;
 
-export function HexMap({ geo }: { geo: MetricsGeo }) {
-  const [metric, setMetric] = useState<GeoMetric>(GeoMetrics.TALENT);
+interface HexMapProps {
+  geo: MetricsGeo;
+  metric: GeoMetric;
+  onMetricChange: (next: GeoMetric) => void;
+}
+
+export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
+  const field = GEO_METRIC_FIELD[metric];
   const [active, setActive] = useState<EgyptGovernorate | null>(null);
   const [entered, setEntered] = useState(false);
   const theme = useChartTheme();
@@ -75,24 +66,22 @@ export function HexMap({ geo }: { geo: MetricsGeo }) {
 
   const values = useMemo(() => {
     const map = new Map<string, number>();
-    for (const row of geo.rows) map.set(row.governorate, row[metric]);
+    for (const row of geo.rows) map.set(row.governorate, row[field]);
     return map;
-  }, [geo, metric]);
+  }, [geo, field]);
   const max = Math.max(0, ...values.values());
   const total = [...values.values()].reduce((a, b) => a + b, 0);
-  // ink → amber: a softened ink for the fewest, amber for the most; empty cells stay on the track.
+  // Single-hue OKLCH ramp toward amber: chip for the fewest, accent for the
+  // most. Zero stays an empty surface cell with a hairline.
   const ramp = useMemo(
-    () => ({
-      empty: theme.track,
-      low: mixHex(theme.surface, theme.ink, theme.dark ? 0.5 : 0.62),
-      high: theme.accent,
-    }),
+    () => ({ empty: theme.surface, low: theme.track, high: theme.accent }),
     [theme],
   );
+  const legend = useMemo(() => rampStops(ramp.low, ramp.high), [ramp]);
   const fillFor = (n: number) => sequentialColor(n, max, ramp);
-  const noun = METRIC_LABELS[metric].noun;
+  const noun = GEO_METRIC_LABELS[metric].noun;
   const top = [...geo.rows]
-    .map((r) => ({ governorate: r.governorate, value: r[metric] }))
+    .map((r) => ({ governorate: r.governorate, value: r[field] }))
     .filter((r) => r.value > 0)
     .sort((a, b) => b.value - a.value || a.governorate.localeCompare(b.governorate))
     .slice(0, TOP_N);
@@ -109,10 +98,10 @@ export function HexMap({ geo }: { geo: MetricsGeo }) {
             shape="round"
             aria-label="Map metric"
             value={metric}
-            onChange={setMetric}
-            options={(Object.keys(METRIC_LABELS) as GeoMetric[]).map((value) => ({
+            onChange={onMetricChange}
+            options={GeoMetricValues.map((value) => ({
               value,
-              label: METRIC_LABELS[value].label,
+              label: GEO_METRIC_LABELS[value].label,
             }))}
           />
         </div>
@@ -120,7 +109,7 @@ export function HexMap({ geo }: { geo: MetricsGeo }) {
           <svg
             viewBox={`${MIN_X} ${MIN_Y} ${VIEW_W} ${VIEW_H}`}
             role="list"
-            aria-label={`Egypt by governorate: ${METRIC_LABELS[metric].label.toLowerCase()}`}
+            aria-label={`Egypt by governorate: ${GEO_METRIC_LABELS[metric].label.toLowerCase()}`}
             className={styles.geoSvg}
           >
             {CELLS.map((cell) => {
@@ -149,8 +138,8 @@ export function HexMap({ geo }: { geo: MetricsGeo }) {
                       ease: EASE_OUT,
                       delay: reduced || entered ? 0 : cell.ripple * RIPPLE_SECONDS,
                     }}
-                    stroke={isActive ? theme.ink : 'transparent'}
-                    strokeWidth={2}
+                    stroke={isActive ? theme.ink : value > 0 ? 'transparent' : theme.grid}
+                    strokeWidth={isActive ? 2 : 1}
                   />
                   <text
                     x={cell.cx}
@@ -178,7 +167,7 @@ export function HexMap({ geo }: { geo: MetricsGeo }) {
             >
               <p className={`${styles.tooltipTitle} slate-caps`}>{activeCell.governorate}</p>
               <p className={styles.tooltipRow}>
-                {METRIC_LABELS[metric].label}
+                {GEO_METRIC_LABELS[metric].label}
                 <strong>{activeValue.toLocaleString('en-US')}</strong>
               </p>
               {total > 0 && (
@@ -198,20 +187,24 @@ export function HexMap({ geo }: { geo: MetricsGeo }) {
           <span
             className={styles.legendRamp}
             style={{
-              background: `linear-gradient(90deg, ${ramp.low}, ${sequentialColor(1, 4, ramp)}, ${ramp.high})`,
+              background: `linear-gradient(90deg, ${legend.join(', ')})`,
             }}
           />
           <span className="slate-caps">More</span>
           <span className={`${styles.legendRange} slate-caps`}>
-            <span>0</span>
+            <span>{max > 0 ? 1 : 0}</span>
             <span>{max.toLocaleString('en-US')}</span>
+          </span>
+          <span className={`${styles.legendZero} slate-caps`}>
+            <span className={styles.legendZeroSwatch} aria-hidden="true" />
+            None yet
           </span>
         </div>
 
         <p className={`${styles.topTitle} slate-caps`}>Top {TOP_N}</p>
         {top.length === 0 ? (
           <EmptyState>
-            No {METRIC_LABELS[metric].label.toLowerCase()} with a governorate yet.
+            No {GEO_METRIC_LABELS[metric].label.toLowerCase()} with a governorate yet.
           </EmptyState>
         ) : (
           <ol className={styles.topList}>

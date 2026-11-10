@@ -39,6 +39,15 @@ test('Insights: range switch updates the URL; map, chart and funnel render', asy
   await page.locator('[data-governorate="Cairo"]').focus();
   await expect(page.getByText('Share')).toBeVisible();
 
+  // The map metric is URL state too, alongside the range.
+  await page.getByRole('radiogroup', { name: 'Map metric' }).getByText('Live projects').click();
+  await expect(page).toHaveURL(/range=90d/);
+  await expect(page).toHaveURL(/map=projects/);
+  await expect(page.locator('[data-governorate="Cairo"]')).toHaveAttribute(
+    'aria-label',
+    /live projects?$/,
+  );
+
   // A shared link keeps its range.
   await page.goto('/insights?range=12m');
   await expect(page.getByText(/Last 12 months vs/i)).toBeVisible();

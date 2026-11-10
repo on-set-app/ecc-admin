@@ -25,7 +25,9 @@ const geo: MetricsGeo = {
 
 describe('HexMap', () => {
   it('draws all 27 governorates and ranks the top ones', () => {
-    const { container } = render(<HexMap geo={geo} />);
+    const { container } = render(
+      <HexMap geo={geo} metric="talent" onMetricChange={() => undefined} />,
+    );
     expect(container.querySelectorAll('[data-governorate]')).toHaveLength(27);
     expect(screen.getByRole('listitem', { name: 'Cairo: 120 talent' })).toBeInTheDocument();
     const top = screen.getAllByRole('listitem').filter((el) => el.tagName === 'LI');
@@ -33,13 +35,28 @@ describe('HexMap', () => {
   });
 
   it('shows the tooltip when a cell gets keyboard focus', () => {
-    render(<HexMap geo={geo} />);
+    render(<HexMap geo={geo} metric="talent" onMetricChange={() => undefined} />);
     fireEvent.focus(screen.getByRole('listitem', { name: 'Giza: 40 talent' }));
     expect(screen.getByText('Share')).toBeInTheDocument();
   });
 
+  it('reads live projects for the projects metric', () => {
+    const projects = {
+      ...geo,
+      rows: geo.rows.map((r) => ({ ...r, liveProjects: r.governorate === 'Luxor' ? 3 : 0 })),
+    };
+    render(<HexMap geo={projects} metric="projects" onMetricChange={() => undefined} />);
+    expect(screen.getByRole('listitem', { name: 'Luxor: 3 live projects' })).toBeInTheDocument();
+  });
+
   it('says so when the metric has no data', () => {
-    render(<HexMap geo={{ ...geo, rows: geo.rows.map((r) => ({ ...r, talent: 0 })) }} />);
+    render(
+      <HexMap
+        geo={{ ...geo, rows: geo.rows.map((r) => ({ ...r, talent: 0 })) }}
+        metric="talent"
+        onMetricChange={() => undefined}
+      />,
+    );
     expect(screen.getByText('No talent with a governorate yet.')).toBeInTheDocument();
   });
 });
