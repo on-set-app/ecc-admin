@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { EgyptGovernorates } from "../taxonomy/egypt";
 
+import type { ReportPriority } from "./report";
+
 // =============================================================================
 // Back-office metrics (Control Room, 2026-11-10). Read-only aggregates behind
 // GET /v1/admin/metrics/**: the operator Command Center (queues + activity),
@@ -48,7 +50,8 @@ export const AdminQueueKeys = {
   REPORTS: "reports",
   BOOKING_ATTENTION: "bookingAttention",
 } as const satisfies Record<string, string>;
-export type AdminQueueKey = (typeof AdminQueueKeys)[keyof typeof AdminQueueKeys];
+export type AdminQueueKey =
+  (typeof AdminQueueKeys)[keyof typeof AdminQueueKeys];
 export const AdminQueueKeyValues = Object.values(AdminQueueKeys) as [
   AdminQueueKey,
   ...AdminQueueKey[],
@@ -65,6 +68,9 @@ export const ADMIN_QUEUE_SLA_HOURS = {
   bookingAttention: 24,
 } as const satisfies Record<AdminQueueKey, number>;
 export const URGENT_REPORT_SLA_HOURS = 4;
+/** The report priority that waits against URGENT_REPORT_SLA_HOURS. */
+export const REPORT_PRIORITY_URGENT =
+  "URGENT" as const satisfies ReportPriority;
 
 /** Oldest items carried inline per queue. */
 export const ADMIN_QUEUE_PREVIEW_LIMIT = 3;
@@ -297,7 +303,11 @@ export const TeamOperator = z.object({
 export type TeamOperator = z.infer<typeof TeamOperator>;
 
 export const TeamDecisionSpeed = z.object({
-  /** Projects are omitted: no submitted-at timestamp exists yet. */
+  /**
+   * Every queue, projects first. Projects wait from submittedAt to
+   * moderatedAt; decisions on projects submitted before submittedAt existed
+   * are left out (no true submit time).
+   */
   queue: z.enum(AdminQueueKeyValues),
   decided: z.number().int(),
   medianHours: z.number().nullable(),

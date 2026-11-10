@@ -1,6 +1,7 @@
 import {
   ActivityKinds,
   NOTIFYING_ACTIVITY_KINDS,
+  REPORT_PRIORITY_URGENT,
   type ActivityItem,
   type ActivityKind,
   type AdminDecisionAction,
@@ -105,7 +106,7 @@ function sentenceParts(item: ActivityItem): SentencePart[] {
         ...(target ? [plain(' on '), strong(target)] : []),
       ];
     case ActivityKinds.REPORT_FILED: {
-      const urgent = item.tag?.toUpperCase() === 'URGENT';
+      const urgent = item.tag?.toUpperCase() === REPORT_PRIORITY_URGENT;
       return [
         actor ? strong(actor) : plain('Someone'),
         plain(urgent ? ' filed an urgent report on ' : ' reported '),
@@ -144,7 +145,9 @@ export function isNotifyingKind(kind: ActivityKind): boolean {
 
 /** True for URGENT reports: the only feed tag worth a tally badge. */
 export function isUrgentItem(item: Pick<ActivityItem, 'kind' | 'tag'>): boolean {
-  return item.kind === ActivityKinds.REPORT_FILED && item.tag?.toUpperCase() === 'URGENT';
+  return (
+    item.kind === ActivityKinds.REPORT_FILED && item.tag?.toUpperCase() === REPORT_PRIORITY_URGENT
+  );
 }
 
 /**
