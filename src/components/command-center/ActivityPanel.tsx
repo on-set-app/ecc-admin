@@ -12,7 +12,7 @@ import { useNow } from '@/lib/useNow';
 import type { ActivityItem } from '@/shared';
 
 import styles from './CommandCenter.module.css';
-import { ErrorState, SkeletonBar } from './States';
+import { ErrorState, SkeletonBar } from '@/components/metrics/States';
 
 const VISIBLE_ITEMS = 8;
 const WASH_SECONDS = 1.8;
@@ -32,6 +32,7 @@ export function ActivityPanel() {
 
       {activity.isError && !activity.data ? (
         <ErrorState
+          inset
           title="Couldn’t load the activity feed."
           onRetry={() => void activity.refetch()}
           retrying={activity.isFetching}

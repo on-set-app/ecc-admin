@@ -7,7 +7,7 @@ import { KPI_META, kpiDelta } from '@/lib/kpi';
 import { KpiKeyValues, type Kpi, type MetricsOverview, type MetricsRange } from '@/shared';
 
 import styles from './CommandCenter.module.css';
-import { ErrorState, SkeletonBar } from './States';
+import { ErrorState, SkeletonBar } from '@/components/metrics/States';
 
 const STRIP_RANGE: MetricsRange = '7d';
 
@@ -25,6 +25,7 @@ export function KpiStrip() {
 
       {overview.isError ? (
         <ErrorState
+          inset
           title="Couldn’t load the 7-day numbers."
           onRetry={() => void overview.refetch()}
           retrying={overview.isFetching}

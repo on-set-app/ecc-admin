@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { apiRequest } from '@/lib/api';
 import {
@@ -41,6 +41,14 @@ const aggregate = {
   staleTime: AGGREGATE_POLL_MS,
 } as const;
 
+/**
+ * Range switches keep the previous range on screen (dimmed via
+ * `isPlaceholderData`) instead of flashing skeletons; charts key their
+ * entrance on the range in the *response*, so they redraw once, when the
+ * new range actually arrives.
+ */
+const ranged = { ...aggregate, placeholderData: keepPreviousData } as const;
+
 export function useQueuesQuery() {
   return useQuery({
     queryKey: METRICS_QUERY_KEYS.queues,
@@ -63,7 +71,7 @@ export function useOverviewQuery(range: MetricsRange) {
     queryKey: METRICS_QUERY_KEYS.overview(range),
     queryFn: () =>
       apiRequest<MetricsOverview>(`/admin/metrics/overview?range=${encodeURIComponent(range)}`),
-    ...aggregate,
+    ...ranged,
   });
 }
 
@@ -72,7 +80,7 @@ export function useFunnelQuery(range: MetricsRange) {
     queryKey: METRICS_QUERY_KEYS.funnel(range),
     queryFn: () =>
       apiRequest<MetricsFunnel>(`/admin/metrics/funnel?range=${encodeURIComponent(range)}`),
-    ...aggregate,
+    ...ranged,
   });
 }
 
@@ -89,7 +97,7 @@ export function useTeamQuery(range: MetricsRange) {
     queryKey: METRICS_QUERY_KEYS.team(range),
     queryFn: () =>
       apiRequest<MetricsTeam>(`/admin/metrics/team?range=${encodeURIComponent(range)}`),
-    ...aggregate,
+    ...ranged,
   });
 }
 

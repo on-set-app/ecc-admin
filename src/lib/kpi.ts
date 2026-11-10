@@ -24,8 +24,16 @@ export function formatEgp(n: number): string {
 }
 
 export const KPI_META: Record<KpiKey, KpiMeta> = {
-  [KpiKeys.TALENT_SIGNUPS]: { label: 'Talent sign-ups', href: '/users', format: integer },
-  [KpiKeys.PRODUCER_SIGNUPS]: { label: 'Producer sign-ups', href: '/users', format: integer },
+  [KpiKeys.TALENT_SIGNUPS]: {
+    label: 'Talent sign-ups',
+    href: '/users?role=TALENT',
+    format: integer,
+  },
+  [KpiKeys.PRODUCER_SIGNUPS]: {
+    label: 'Producer sign-ups',
+    href: '/users?role=PRODUCER',
+    format: integer,
+  },
   [KpiKeys.PROJECTS_PUBLISHED]: {
     label: 'Projects published',
     href: '/projects?status=PUBLISHED',

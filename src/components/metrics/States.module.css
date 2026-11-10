@@ -1,0 +1,77 @@
+/* ---------- States ---------- */
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-xs);
+  background: var(--chip);
+  opacity: 0;
+  animation:
+    skeleton-in var(--duration-base) var(--ease-out) var(--duration-skeleton-delay) forwards,
+    skeleton-breathe 1.6s ease-in-out calc(var(--duration-skeleton-delay) + 220ms) infinite;
+}
+
+@keyframes skeleton-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes skeleton-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.skeletonList {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.errorState {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--border-control);
+}
+
+.errorTitle {
+  margin: 0;
+  font: 600 15px/20px var(--font-sans);
+  color: var(--text-primary);
+}
+
+.errorDetail {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.errorState[data-inset='true'] {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.empty {
+  margin: 0;
+  padding: 32px 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-tertiary);
+}

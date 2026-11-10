@@ -10,7 +10,7 @@ import { formatAge } from '@/lib/time';
 import { AdminQueueKeys, type AdminQueue, type AdminQueuePreview } from '@/shared';
 
 import styles from './CommandCenter.module.css';
-import { SkeletonBar } from './States';
+import { SkeletonBar } from '@/components/metrics/States';
 
 interface QueueCardProps {
   queue: AdminQueue;

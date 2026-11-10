@@ -11,7 +11,7 @@ import { ActivityPanel } from './ActivityPanel';
 import styles from './CommandCenter.module.css';
 import { KpiStrip } from './KpiStrip';
 import { QueueCard, QueueCardSkeleton } from './QueueCard';
-import { ErrorState } from './States';
+import { ErrorState } from '@/components/metrics/States';
 
 /** One line that answers "what needs me right now?". */
 export function needsYouLine(summary: NeedsYouSummary): string {
