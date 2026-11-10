@@ -140,6 +140,24 @@ describe('THEME_BOOT_SCRIPT', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
+  it('treats an unrecognised stored mode as auto (OS preference)', () => {
+    window.localStorage.setItem(
+      THEME_STORAGE_KEY,
+      JSON.stringify({ state: { mode: 'sepia' }, version: 1 }),
+    );
+    const media = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      ...media(q),
+      matches: true,
+    })) as typeof window.matchMedia;
+    try {
+      new Function(THEME_BOOT_SCRIPT)();
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    } finally {
+      window.matchMedia = media;
+    }
+  });
+
   it('falls back to the OS preference (light in jsdom)', () => {
     new Function(THEME_BOOT_SCRIPT)();
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');

@@ -1,3 +1,4 @@
+import { ROUTES } from '@/lib/routes';
 import { AdminQueueKeys, type AdminQueue, type AdminQueueKey } from '@/shared';
 
 // The four decision queues as the Control Room presents them: names, routes,
@@ -13,17 +14,17 @@ export interface QueueMeta {
 }
 
 export const QUEUE_META: Record<AdminQueueKey, QueueMeta> = {
-  [AdminQueueKeys.PROJECTS]: { label: 'Project review', slate: 'Projects', route: '/projects' },
+  [AdminQueueKeys.PROJECTS]: { label: 'Project review', slate: 'Projects', route: ROUTES.PROJECTS },
   [AdminQueueKeys.VERIFICATIONS]: {
     label: 'Verifications',
     slate: 'Verifications',
-    route: '/verifications',
+    route: ROUTES.VERIFICATIONS,
   },
-  [AdminQueueKeys.REPORTS]: { label: 'Reports', slate: 'Reports', route: '/reports' },
+  [AdminQueueKeys.REPORTS]: { label: 'Reports', slate: 'Reports', route: ROUTES.REPORTS },
   [AdminQueueKeys.BOOKING_ATTENTION]: {
     label: 'Bookings attention',
     slate: 'Bookings',
-    route: '/bookings-attention',
+    route: ROUTES.BOOKINGS_ATTENTION,
   },
 };
 

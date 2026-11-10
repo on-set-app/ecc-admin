@@ -10,7 +10,7 @@ import { useSessionStore } from '@/stores/session';
 // Client-side gate for everything under the (admin) route group. The real
 // enforcement is the API's RolesGuard (403 for non-admins); this just keeps
 // a signed-out browser out of the shell and remembers where it was going.
-export const LOGIN_PATH = '/login';
+export { LOGIN_PATH } from '@/lib/navigation';
 
 const subscribeHydration = (onChange: () => void) =>
   useSessionStore.persist.onFinishHydration(onChange);

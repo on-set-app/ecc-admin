@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { QUEUE_META } from '@/lib/queues';
+import { ROUTES } from '@/lib/routes';
 import { AdminQueueKeys, type AdminQueueKey } from '@/shared';
 
 // Sidebar = the back-office surface in the order an operator works it:
@@ -30,7 +31,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export const COMMAND_CENTER_PATH = '/';
+export const COMMAND_CENTER_PATH = ROUTES.COMMAND_CENTER;
 
 const queueItem = (key: AdminQueueKey, icon: ReactNode): NavItem => ({
   href: QUEUE_META[key].route,
@@ -53,15 +54,15 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Insight',
     items: [
-      { href: '/insights', label: 'Insights', icon: <BarChartOutlined /> },
-      { href: '/team', label: 'Team', icon: <TeamOutlined /> },
+      { href: ROUTES.INSIGHTS, label: 'Insights', icon: <BarChartOutlined /> },
+      { href: ROUTES.TEAM, label: 'Team', icon: <TeamOutlined /> },
     ],
   },
   {
     label: 'Records',
     items: [
-      { href: '/users', label: 'Users', icon: <UserOutlined /> },
-      { href: '/audit', label: 'Audit trail', icon: <AuditOutlined /> },
+      { href: ROUTES.USERS, label: 'Users', icon: <UserOutlined /> },
+      { href: ROUTES.AUDIT, label: 'Audit trail', icon: <AuditOutlined /> },
     ],
   },
 ];

@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 
 import { useQueuesQuery } from '@/api/metrics';
 import { findQueue, navBadge } from '@/lib/queues';
+import { ROUTES } from '@/lib/routes';
 
 import styles from './AppShell.module.css';
 import { FrameLogo } from './FrameLogo';
@@ -40,7 +41,7 @@ export function Sidebar({ collapsed, onCollapse }: SidebarProps) {
       trigger={null}
     >
       <div className={styles.sidebarInner} data-collapsed={collapsed}>
-        <Link href="/" className={styles.brand}>
+        <Link href={ROUTES.COMMAND_CENTER} className={styles.brand}>
           <FrameLogo compact={collapsed} />
         </Link>
 

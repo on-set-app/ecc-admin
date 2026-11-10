@@ -1,4 +1,5 @@
-import { KpiKeys, type KpiKey } from '@/shared';
+import { projectsByStatusPath, usersByRolePath } from '@/lib/routes';
+import { KpiKeys, ProjectStatuses, Roles, type KpiKey } from '@/shared';
 
 // KPI presentation shared by the Command Center strip and Insights tiles.
 
@@ -26,17 +27,17 @@ export function formatEgp(n: number): string {
 export const KPI_META: Record<KpiKey, KpiMeta> = {
   [KpiKeys.TALENT_SIGNUPS]: {
     label: 'Talent sign-ups',
-    href: '/users?role=TALENT',
+    href: usersByRolePath(Roles.TALENT),
     format: integer,
   },
   [KpiKeys.PRODUCER_SIGNUPS]: {
     label: 'Producer sign-ups',
-    href: '/users?role=PRODUCER',
+    href: usersByRolePath(Roles.PRODUCER),
     format: integer,
   },
   [KpiKeys.PROJECTS_PUBLISHED]: {
     label: 'Projects published',
-    href: '/projects?status=PUBLISHED',
+    href: projectsByStatusPath(ProjectStatuses.PUBLISHED),
     format: integer,
   },
   [KpiKeys.APPLICATIONS]: { label: 'Applications', href: null, format: integer },
