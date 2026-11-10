@@ -9,6 +9,8 @@ import {
   type ResolveBookingAttentionInput,
 } from '@/shared';
 
+import { DecisionCues, useDecisionFeedback } from './decisionFeedback';
+
 // /v1/admin/booking-attention — ACCEPTED bookings a deleted account left
 // behind. Open rows oldest first; resolving is once-only (409 after).
 export const BOOKING_ATTENTION_QUERY_KEYS = {
@@ -32,6 +34,7 @@ export function useBookingAttentionQuery(state: BookingAttentionState, page: num
 
 export function useResolveBookingAttentionMutation() {
   const queryClient = useQueryClient();
+  const decided = useDecisionFeedback();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: ResolveBookingAttentionInput }) =>
       apiRequest<BookingAttentionRow>(
@@ -41,6 +44,7 @@ export function useResolveBookingAttentionMutation() {
           body: input,
         },
       ),
+    onSuccess: () => decided(DecisionCues.DISMISS),
     onSettled: () => queryClient.invalidateQueries({ queryKey: BOOKING_ATTENTION_QUERY_KEYS.all }),
   });
 }

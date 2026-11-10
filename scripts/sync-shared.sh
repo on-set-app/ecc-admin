@@ -25,6 +25,7 @@ FILES=(
   dto/category.ts
   dto/media.ts
   dto/project.ts
+  dto/admin-metrics.ts
 )
 for f in "${FILES[@]}"; do
   mkdir -p "$DST/$(dirname "$f")"

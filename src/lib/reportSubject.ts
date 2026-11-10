@@ -1,3 +1,4 @@
+import { projectPath, userPath } from '@/lib/routes';
 import type { AdminReportView } from '@/shared';
 
 /**
@@ -10,7 +11,6 @@ export function subjectHref(
 ): string | null {
   const { subject } = report;
   if (!subject.exists) return null;
-  if (report.subjectType === 'PROJECT' && subject.projectId)
-    return `/projects/${subject.projectId}`;
-  return subject.ownerUserId ? `/users/${subject.ownerUserId}` : null;
+  if (report.subjectType === 'PROJECT' && subject.projectId) return projectPath(subject.projectId);
+  return subject.ownerUserId ? userPath(subject.ownerUserId) : null;
 }

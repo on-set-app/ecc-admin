@@ -8,7 +8,8 @@ async function signIn(page: Page) {
   await page.getByLabel('Email').fill(ADMIN_EMAIL);
   await page.getByLabel('Password').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  // Sign-in lands on the Command Center.
+  await expect(page).toHaveURL(/\/$/);
 }
 
 // Read-only: opens the first pending project and checks the review surface.
@@ -18,6 +19,11 @@ test('a pending project opens into the review screen with producer context and s
   page,
 }) => {
   await signIn(page);
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Project review' })
+    .click();
+  await expect(page).toHaveURL(/\/projects$/);
 
   const firstTitle = page.getByRole('table').getByRole('link').first();
   await expect(firstTitle).toBeVisible();

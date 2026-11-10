@@ -10,6 +10,8 @@ import type {
   VerificationStatus,
 } from '@/shared';
 
+import { DecisionCues, useDecisionFeedback } from './decisionFeedback';
+
 // /v1/admin/verifications — identity/credential review queue. Bare array,
 // filtered by status. Documents are NEVER in the list: each read mints a
 // short-lived signed URL via /:id/document and is audited server-side.
@@ -44,24 +46,32 @@ function useInvalidateVerifications() {
 
 export function useApproveVerificationMutation() {
   const invalidate = useInvalidateVerifications();
+  const decided = useDecisionFeedback();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: ApproveVerificationInput }) =>
       apiRequest<AdminVerificationView>(`/admin/verifications/${encodeURIComponent(id)}/approve`, {
         method: 'POST',
         body: input,
       }),
-    onSuccess: () => invalidate(),
+    onSuccess: () => {
+      decided(DecisionCues.CONFIRM);
+      return invalidate();
+    },
   });
 }
 
 export function useRejectVerificationMutation() {
   const invalidate = useInvalidateVerifications();
+  const decided = useDecisionFeedback();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: RejectVerificationInput }) =>
       apiRequest<AdminVerificationView>(`/admin/verifications/${encodeURIComponent(id)}/reject`, {
         method: 'POST',
         body: input,
       }),
-    onSuccess: () => invalidate(),
+    onSuccess: () => {
+      decided(DecisionCues.DISMISS);
+      return invalidate();
+    },
   });
 }

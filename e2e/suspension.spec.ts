@@ -11,7 +11,8 @@ async function signIn(page: Page) {
   await page.getByLabel('Email').fill(ADMIN_EMAIL);
   await page.getByLabel('Password').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  // Sign-in lands on the Command Center.
+  await expect(page).toHaveURL(/\/$/);
 }
 
 test('admin suspends a talent with a reason and lifts it again', async ({ page }) => {

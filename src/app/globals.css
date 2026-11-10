@@ -1,26 +1,68 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import '../styles/tokens.css';
 
+/* next/font hashes the family names, so point the ON-SET font tokens at the
+   self-hosted faces (the names in tokens.css stay as local fallbacks). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --font-sans:
+    var(--font-plex-sans), var(--font-plex-arabic), 'IBM Plex Sans', 'IBM Plex Sans Arabic',
+    system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-arabic: var(--font-plex-arabic), 'IBM Plex Sans Arabic', var(--font-plex-sans), sans-serif;
+  --font-display:
+    var(--font-plex-condensed), var(--font-plex-arabic), 'IBM Plex Sans Condensed', 'Arial Narrow',
+    sans-serif;
+  --font-mono: var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  color-scheme: light;
 }
 
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Tailwind utilities that speak ON-SET (bg-surface, text-secondary, border-hairline…). */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-chip: var(--chip);
+  --color-hairline: var(--border);
+  --color-ink: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-tertiary: var(--text-tertiary);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-tally: var(--tally);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: var(--stroke-focus) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+/* Slate data: ids, timestamps, axis labels, the live pill. */
+.slate-caps {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

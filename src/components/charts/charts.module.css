@@ -1,0 +1,33 @@
+.pills {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 10px;
+}
+
+.pill {
+  flex: 1 1 0;
+  max-width: 22px;
+  min-width: 6px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  transform-origin: left center;
+}
+
+[data-theme='dark'] .pill {
+  background: var(--border);
+}
+
+.pill[data-tone='overdue'] {
+  background: var(--tally);
+}
+
+.pill[data-tone='atRisk'] {
+  background: var(--accent);
+}
+
+.pillExtra {
+  margin-left: 4px;
+  color: var(--text-tertiary);
+}

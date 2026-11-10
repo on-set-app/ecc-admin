@@ -1,5 +1,8 @@
-export const DEFAULT_AFTER_LOGIN = '/projects';
-export const LOGIN_PATH = '/login';
+import { ROUTES } from './routes';
+
+/** The Command Center: what needs a decision, what is overdue. */
+export const DEFAULT_AFTER_LOGIN = ROUTES.COMMAND_CENTER;
+export const LOGIN_PATH = ROUTES.LOGIN;
 
 // Only a same-origin, single-leading-slash path is allowed as a post-login
 // target. `//host`, `/\host`, absolute URLs and schemes are all rejected —

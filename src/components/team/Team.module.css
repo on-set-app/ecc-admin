@@ -1,0 +1,445 @@
+/* Team: decision speed dumbbells, operators table, weekday × hour heatmap. */
+
+.topRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1279px) {
+  .topRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.loading {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+/* ---------- Speed dumbbells ---------- */
+
+.speed {
+  padding: 8px 20px 16px;
+}
+
+.speedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.speedRow,
+.speedAxis {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 20px;
+}
+
+.speedRow {
+  min-height: 72px;
+  padding: 10px 0;
+}
+
+.speedRow + .speedRow {
+  border-top: 1px solid var(--border);
+}
+
+.speedName {
+  display: grid;
+  gap: 2px;
+}
+
+.speedLabel {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.speedDecided {
+  color: var(--text-tertiary);
+}
+
+.speedTrack {
+  position: relative;
+  height: 40px;
+}
+
+.speedTrack::before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+  background: var(--chip);
+}
+
+.slaMarker {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 0;
+  border-left: 1.5px dashed var(--border-control);
+}
+
+.slaLabel {
+  position: absolute;
+  top: -4px;
+  left: 6px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.speedBar {
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--text-primary);
+  transform-origin: left center;
+}
+
+.dotMedian,
+.dotP90 {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+}
+
+.dotMedian {
+  background: var(--text-primary);
+}
+
+.dotP90 {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--text-primary);
+}
+
+/* p90 past SLA is overdue territory: the one place tally red earns its keep. */
+.dotP90[data-late='true'] {
+  box-shadow: inset 0 0 0 3px var(--tally);
+}
+
+.speedNone {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  padding-right: 8px;
+  background: var(--surface);
+  color: var(--text-tertiary);
+}
+
+.speedStats {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+
+.speedPct {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.speedPct[data-tone='good'] {
+  color: var(--success-ink);
+}
+
+.speedPctCaption,
+.speedTimes {
+  color: var(--text-tertiary);
+  font-size: 9px;
+}
+
+.speedAxis {
+  min-height: 28px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.speedAxisTrack {
+  position: relative;
+  height: 14px;
+}
+
+.speedAxisTrack > span {
+  position: absolute;
+  transform: translateX(-50%);
+  color: var(--text-tertiary);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.speedAxisTrack > span:first-child {
+  transform: none;
+}
+
+/* The end tick sits at 100%: anchor it right so it never wraps or overflows. */
+.speedAxisTrack > span:last-child {
+  transform: translateX(-100%);
+}
+
+.speedLegend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  color: var(--text-tertiary);
+  font-size: 9px;
+}
+
+.legendMedian,
+.legendP90 {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.legendMedian {
+  background: var(--text-primary);
+}
+
+.legendP90 {
+  margin-left: 6px;
+  box-shadow: inset 0 0 0 2px var(--text-primary);
+}
+
+/* ---------- Operators table ---------- */
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.table th,
+.table td {
+  padding: 12px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font: 500 11px/14px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.table tbody tr:hover {
+  background: var(--pressed-fill);
+}
+
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.big {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.muted {
+  color: var(--text-tertiary);
+}
+
+.operator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 20px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 20px;
+}
+
+.operatorName {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--text-secondary);
+  font: 500 11px/1 var(--font-mono);
+}
+
+/* ---------- Heatmap ---------- */
+
+.heat {
+  --day-col: 44px;
+  --cell-h: 24px;
+  --cell-gap: 3px;
+  --hours-h: 18px;
+  padding: 16px 20px 14px;
+}
+
+.heatFrame {
+  position: relative;
+  overflow-x: auto;
+}
+
+.heatHours,
+.heatRow {
+  display: grid;
+  grid-template-columns: var(--day-col) repeat(24, minmax(14px, 1fr));
+  gap: var(--cell-gap);
+  min-width: 520px;
+}
+
+.heatHours {
+  height: var(--hours-h);
+  margin-bottom: 4px;
+}
+
+.heatHours > span {
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
+.heatGrid {
+  display: grid;
+  gap: var(--cell-gap);
+  outline: none;
+}
+
+.heatDay {
+  align-self: center;
+  color: var(--text-secondary);
+}
+
+.heatCell {
+  height: var(--cell-h);
+  border-radius: 4px;
+  outline: none;
+}
+
+.heatCell[data-active='true'] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px var(--text-primary);
+}
+
+.heatCell:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--focus-ring);
+}
+
+.heatTooltip {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--day-col) + var(--cell-gap) + (100% - var(--day-col)) * (var(--col) + 0.5) / 24);
+  top: calc(var(--hours-h) + 4px + var(--row) * (var(--cell-h) + var(--cell-gap)) - 34px);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--text-primary);
+  color: var(--bg);
+  font: 500 12px/16px var(--font-mono);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  box-shadow: var(--shadow-float);
+}
+
+.heatTooltip[data-flip='true'] {
+  transform: translateX(-90%);
+}
+
+.heatFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.heatFoot > p {
+  padding: 0;
+}
+
+.heatPeak {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.heatPeak strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.heatLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-tertiary);
+}
+
+.heatLegendRamp {
+  width: 120px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+}
+
+@media (max-width: 767px) {
+  .speedRow,
+  .speedAxis {
+    grid-template-columns: minmax(0, 1fr) 76px;
+    gap: 6px 12px;
+  }
+
+  .speedName {
+    grid-column: 1 / -1;
+  }
+
+  .speedAxis > span:first-child {
+    display: none;
+  }
+}
