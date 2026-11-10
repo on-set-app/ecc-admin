@@ -32,7 +32,9 @@ test('admin signs in, lands on the project review queue, and can sign out', asyn
   // review queue may legitimately be empty).
   await expect(page.getByRole('columnheader', { name: 'Title' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  // Sign out lives in the account menu (header, top right).
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 
   // The session is really gone: a direct visit bounces again.

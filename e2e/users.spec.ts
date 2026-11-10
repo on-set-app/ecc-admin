@@ -19,7 +19,8 @@ async function signIn(page: Page) {
   await page.getByLabel('Email').fill(ADMIN_EMAIL);
   await page.getByLabel('Password').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  // Sign-in lands on the Command Center.
+  await expect(page).toHaveURL(/\/$/);
 }
 
 /**
@@ -68,7 +69,7 @@ async function createAndDeleteThrowawayTalent(): Promise<{
 
 test('admin finds a user by phone and opens the person page', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('link', { name: 'Users' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click();
   // First visit compiles the route on a cold dev server — allow for it.
   await expect(page).toHaveURL(/\/users$/, { timeout: 30_000 });
 

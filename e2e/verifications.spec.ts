@@ -8,12 +8,16 @@ async function signIn(page: Page) {
   await page.getByLabel('Email').fill(ADMIN_EMAIL);
   await page.getByLabel('Password').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  // Sign-in lands on the Command Center.
+  await expect(page).toHaveURL(/\/$/);
 }
 
 test('verification queue lists applicants and opens a review drawer', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('link', { name: 'Verifications' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Verifications' })
+    .click();
   await expect(page).toHaveURL(/\/verifications$/);
   await expect(page.getByRole('heading', { name: 'Verifications' })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Applicant' })).toBeVisible();

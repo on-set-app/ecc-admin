@@ -1,4 +1,5 @@
-export const DEFAULT_AFTER_LOGIN = '/projects';
+/** The Command Center: what needs a decision, what is overdue. */
+export const DEFAULT_AFTER_LOGIN = '/';
 export const LOGIN_PATH = '/login';
 
 // Only a same-origin, single-leading-slash path is allowed as a post-login
