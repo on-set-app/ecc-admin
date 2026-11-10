@@ -1,10 +1,33 @@
 import { AntdRegistry } from '@ant-design/nextjs-registry';
 import type { Metadata } from 'next';
+import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from 'next/font/google';
 import type { ReactNode } from 'react';
 
 import { AppProviders } from '@/components/providers/AppProviders';
+import { THEME_BOOT_SCRIPT } from '@/stores/theme';
 
 import './globals.css';
+
+// Self-hosted by next/font at build time: no runtime request to Google, so
+// the production CSP (font-src 'self') holds.
+const plexSans = IBM_Plex_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plex-sans',
+  display: 'swap',
+});
+const plexCondensed = IBM_Plex_Sans_Condensed({
+  subsets: ['latin'],
+  weight: ['600', '700'],
+  variable: '--font-plex-condensed',
+  display: 'swap',
+});
+const plexMono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  weight: ['500'],
+  variable: '--font-plex-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'ON-SET Back-office',
@@ -14,9 +37,17 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   // Browser extensions (e.g. Ember Inspector's data-ember-extension) stamp
-  // attributes on <html> before React hydrates; that's not a real mismatch.
+  // attributes on <html> before React hydrates, and the boot script sets
+  // data-theme; neither is a real mismatch.
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${plexSans.variable} ${plexCondensed.variable} ${plexMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
         <AntdRegistry>
           <AppProviders>{children}</AppProviders>

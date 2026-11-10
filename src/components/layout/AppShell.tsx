@@ -18,7 +18,7 @@ import { useState, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 
 import { useLogoutMutation, useMeQuery } from '@/api/auth';
-import { useDarkModeStore } from '@/stores/darkMode';
+import { useResolvedTheme, useThemeStore } from '@/stores/theme';
 
 import { LOGIN_PATH } from './Authentication';
 
@@ -38,8 +38,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const dark = useDarkModeStore((s) => s.dark);
-  const toggleDark = useDarkModeStore((s) => s.toggle);
+  const dark = useResolvedTheme() === 'dark';
+  const setMode = useThemeStore((s) => s.setMode);
+  const toggleDark = () => setMode(dark ? 'light' : 'dark');
   const me = useMeQuery();
   const logoutMutation = useLogoutMutation();
 
