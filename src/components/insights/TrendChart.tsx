@@ -1,29 +1,31 @@
 'use client';
 
-import { curveLinear, curveMonotoneX } from '@visx/curve';
 import { Group } from '@visx/group';
-import { PatternLines } from '@visx/pattern';
 import { ParentSize } from '@visx/responsive';
 import { scaleLinear } from '@visx/scale';
-import { Area, LinePath } from '@visx/shape';
-import { motion } from 'motion/react';
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
-import { AXIS_LABEL_STYLE, useChartTheme } from '@/components/charts';
+import { useChartTheme } from '@/components/charts';
 import { splitBetweenSmooth } from '@/components/charts/betweenLines';
-import { EASE_OUT, useReducedMotion } from '@/components/motion';
+import { useReducedMotion } from '@/components/motion';
 import { formatBucketLabel } from '@/lib/metricsFormat';
 import type { MetricsBucket } from '@/shared';
 
 import styles from './Insights.module.css';
+import {
+  Axes,
+  Crosshair,
+  formatCount,
+  HatchArea,
+  HatchDefs,
+  SeriesLine,
+  TrendTooltip,
+} from './trendParts';
 
 const HEIGHT = 300;
 const MARGIN = { top: 16, right: 20, bottom: 34, left: 48 };
-const DRAW_SECONDS = 0.9;
-/** Room each x-axis label needs (mono 10 px, "28 OCT"). */
-const X_LABEL_MIN_SPACING = 84;
-const X_LABEL_MAX = 7;
-const Y_TICKS = 4;
+/** Past this share of the width the tooltip opens to the left. */
+const TOOLTIP_FLIP_AT = 0.62;
 
 export const SERIES_LABELS = { a: 'Applications', b: 'Bookings accepted' } as const;
 
@@ -35,8 +37,6 @@ export interface TrendChartProps {
   /** Changes when the lines should draw again (the range). */
   drawKey: string;
 }
-
-const formatCount = (n: number) => Math.round(n).toLocaleString('en-US');
 
 export function TrendChart(props: TrendChartProps) {
   const [active, setActive] = useState<number | null>(null);
@@ -148,18 +148,7 @@ function TrendSvg({
     () => splitBetweenSmooth(applications, bookings),
     [applications, bookings],
   );
-
-  const labelTarget = Math.max(2, Math.min(X_LABEL_MAX, Math.floor(innerW / X_LABEL_MIN_SPACING)));
-  const step = Math.max(1, Math.ceil(n / labelTarget));
-  const xTicks = Array.from({ length: n }, (_, i) => i).filter(
-    (i) => i % step === 0 || i === n - 1,
-  );
-  // Drop a label that would collide with the always-shown last one.
-  const xLabels = xTicks.filter((i) => i === n - 1 || n - 1 - i >= step / 2);
-
-  const hatchA = `trend-hatch-a-${uid}`;
-  const hatchB = `trend-hatch-b-${uid}`;
-  const indices = Array.from({ length: n }, (_, i) => i);
+  const hatchIds = { a: `trend-hatch-a-${uid}`, b: `trend-hatch-b-${uid}` };
 
   const onPointerMove = (e: PointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -167,133 +156,60 @@ function TrendSvg({
     onActive(Math.min(n - 1, Math.max(0, i)));
   };
 
-  const drawn = reduced ? false : { pathLength: 0 };
-  const drawTransition = { duration: reduced ? 0 : DRAW_SECONDS, ease: EASE_OUT };
-
   const activeX = active !== null ? x(active) : 0;
-  const tooltipLeft = MARGIN.left + activeX;
-  const flip = activeX > innerW * 0.62;
 
   return (
     <>
       <svg width={width} height={HEIGHT} aria-hidden="true">
-        <PatternLines
-          id={hatchA}
-          height={6}
-          width={6}
-          stroke={theme.ink}
-          strokeWidth={1}
-          orientation={['diagonal']}
-        />
-        <PatternLines
-          id={hatchB}
-          height={6}
-          width={6}
-          stroke={theme.accent}
-          strokeWidth={1.2}
-          orientation={['diagonal']}
-        />
+        <HatchDefs ids={hatchIds} theme={theme} />
         <Group left={MARGIN.left} top={MARGIN.top}>
-          {y.ticks(Y_TICKS).map((t) => (
-            <g key={t}>
-              <line x1={0} x2={innerW} y1={y(t)} y2={y(t)} stroke={theme.grid} strokeWidth={1} />
-              <text x={-10} y={y(t)} dy="0.32em" textAnchor="end" style={AXIS_LABEL_STYLE}>
-                {formatCount(t)}
-              </text>
-            </g>
-          ))}
-          {xLabels.map((i) => (
-            <text
-              key={i}
-              x={x(i)}
-              y={innerH + 22}
-              textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
-              style={AXIS_LABEL_STYLE}
-            >
-              {label(i)}
-            </text>
-          ))}
-
-          <motion.g
-            key={`area-${drawKey}`}
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: theme.dark ? 0.32 : 0.4 }}
-            transition={{ duration: 0.5, delay: reduced ? 0 : DRAW_SECONDS * 0.6 }}
-          >
-            {segments.map((segment, i) => (
-              <Area
-                key={i}
-                data={segment.points}
-                x={(p) => x(p.x)}
-                y0={(p) => y(p.a)}
-                y1={(p) => y(p.b)}
-                curve={curveLinear}
-                fill={`url(#${segment.upper === 'a' ? hatchA : hatchB})`}
-              />
-            ))}
-          </motion.g>
-
-          <LinePath
-            data={indices}
-            x={(i) => x(i)}
-            y={(i) => y(applications[i])}
-            curve={curveMonotoneX}
-          >
-            {({ path }) => (
-              <motion.path
-                key={`a-${drawKey}`}
-                d={path(indices) ?? ''}
-                fill="none"
-                stroke={theme.ink}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                initial={drawn}
-                animate={{ pathLength: 1 }}
-                transition={drawTransition}
-              />
-            )}
-          </LinePath>
-          <LinePath data={indices} x={(i) => x(i)} y={(i) => y(bookings[i])} curve={curveMonotoneX}>
-            {({ path }) => (
-              <motion.path
-                key={`b-${drawKey}`}
-                d={path(indices) ?? ''}
-                fill="none"
-                stroke={theme.accent}
-                strokeWidth={2.25}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                initial={drawn}
-                animate={{ pathLength: 1 }}
-                transition={{ ...drawTransition, delay: reduced ? 0 : 0.12 }}
-              />
-            )}
-          </LinePath>
-
+          <Axes
+            x={x}
+            y={y}
+            n={n}
+            innerWidth={innerW}
+            innerHeight={innerH}
+            theme={theme}
+            label={label}
+          />
+          <HatchArea
+            segments={segments}
+            x={x}
+            y={y}
+            ids={hatchIds}
+            dark={theme.dark}
+            drawKey={drawKey}
+            reduced={reduced}
+          />
+          <SeriesLine
+            values={applications}
+            x={x}
+            y={y}
+            stroke={theme.ink}
+            strokeWidth={2}
+            drawKey={`a-${drawKey}`}
+            delay={0}
+            reduced={reduced}
+          />
+          <SeriesLine
+            values={bookings}
+            x={x}
+            y={y}
+            stroke={theme.accent}
+            strokeWidth={2.25}
+            drawKey={`b-${drawKey}`}
+            delay={0.12}
+            reduced={reduced}
+          />
           {active !== null && (
-            <g pointerEvents="none">
-              <line
-                x1={activeX}
-                x2={activeX}
-                y1={0}
-                y2={innerH}
-                stroke={theme.secondary}
-                strokeWidth={1}
-                strokeDasharray="3 3"
-              />
-              <circle cx={activeX} cy={y(applications[active])} r={4.5} fill={theme.ink} />
-              <circle
-                cx={activeX}
-                cy={y(bookings[active])}
-                r={4.5}
-                fill={theme.accent}
-                stroke={theme.surface}
-                strokeWidth={1.5}
-              />
-            </g>
+            <Crosshair
+              cx={activeX}
+              ya={y(applications[active])}
+              yb={y(bookings[active])}
+              innerHeight={innerH}
+              theme={theme}
+            />
           )}
-
           <rect
             width={innerW}
             height={innerH}
@@ -305,28 +221,15 @@ function TrendSvg({
       </svg>
 
       {active !== null && (
-        <div
-          className={styles.tooltip}
-          data-flip={flip}
-          style={{ left: tooltipLeft, top: MARGIN.top + 8 }}
-          aria-hidden="true"
-        >
-          <p className={`${styles.tooltipTitle} slate-caps`}>{label(active)}</p>
-          <p className={styles.tooltipRow}>
-            <span className={styles.swatch} data-series="a" />
-            {SERIES_LABELS.a}
-            <strong>{formatCount(applications[active])}</strong>
-          </p>
-          <p className={styles.tooltipRow}>
-            <span className={styles.swatch} data-series="b" />
-            {SERIES_LABELS.b}
-            <strong>{formatCount(bookings[active])}</strong>
-          </p>
-          <p className={`${styles.tooltipRow} ${styles.tooltipGap}`}>
-            Gap
-            <strong>{formatCount(applications[active] - bookings[active])}</strong>
-          </p>
-        </div>
+        <TrendTooltip
+          left={MARGIN.left + activeX}
+          top={MARGIN.top + 8}
+          flip={activeX > innerW * TOOLTIP_FLIP_AT}
+          title={label(active)}
+          labels={SERIES_LABELS}
+          a={applications[active]}
+          b={bookings[active]}
+        />
       )}
     </>
   );
