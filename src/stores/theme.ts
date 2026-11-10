@@ -3,6 +3,12 @@ import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
 import { browserStorage } from '@/lib/browserStorage';
+import {
+  DARK_SCHEME_QUERY,
+  LEGACY_DARK_MODE_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  THEME_STORE_VERSION,
+} from '@/theme/bootScript';
 
 // =============================================================================
 // Theme mode: Auto (follow the OS), Light or Dark. Replaces the v1 dark-mode
@@ -19,12 +25,13 @@ export type ThemeMode = (typeof ThemeModes)[keyof typeof ThemeModes];
 export type ResolvedTheme = Exclude<ThemeMode, 'auto'>;
 export const ThemeModeValues = Object.values(ThemeModes) as ThemeMode[];
 
-export const THEME_STORAGE_KEY = 'ecc-admin.theme';
-export const THEME_STORE_VERSION = 1;
-/** The v1 store: `{ state: { dark: boolean } }`. Only written after a toggle. */
-export const LEGACY_DARK_MODE_STORAGE_KEY = 'ecc-admin.dark-mode.v1';
-
-const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
+export {
+  DARK_SCHEME_QUERY,
+  LEGACY_DARK_MODE_STORAGE_KEY,
+  THEME_BOOT_SCRIPT,
+  THEME_STORAGE_KEY,
+  THEME_STORE_VERSION,
+} from '@/theme/bootScript';
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === 'string' && (ThemeModeValues as string[]).includes(value);
@@ -146,15 +153,3 @@ export function useResolvedTheme(): ResolvedTheme {
   const mounted = useIsClient();
   return mounted ? resolveTheme(mode, prefersDark) : ThemeModes.LIGHT;
 }
-
-/**
- * Inline, pre-hydration script: paints the stored theme before React runs so
- * a dark-mode operator never sees a white flash. Kept tiny and dependency-free.
- */
-export const THEME_BOOT_SCRIPT = `(function(){try{var s=localStorage,m='auto',r=s.getItem(${JSON.stringify(
-  THEME_STORAGE_KEY,
-)});if(r){var p=JSON.parse(r);if(p&&p.state&&p.state.mode)m=p.state.mode}else{var l=s.getItem(${JSON.stringify(
-  LEGACY_DARK_MODE_STORAGE_KEY,
-)});if(l){var q=JSON.parse(l);if(q&&q.state&&typeof q.state.dark==='boolean')m=q.state.dark?'dark':'light'}}if(m==='auto')m=window.matchMedia&&window.matchMedia(${JSON.stringify(
-  DARK_SCHEME_QUERY,
-)}).matches?'dark':'light';document.documentElement.setAttribute('data-theme',m==='dark'?'dark':'light')}catch(e){}})();`;

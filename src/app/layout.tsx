@@ -4,7 +4,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, IBM_Plex_Sans_Condensed } from 'next/font
 import type { ReactNode } from 'react';
 
 import { AppProviders } from '@/components/providers/AppProviders';
-import { THEME_BOOT_SCRIPT } from '@/stores/theme';
+import { THEME_BOOT_SCRIPT } from '@/theme/bootScript';
 
 import './globals.css';
 
