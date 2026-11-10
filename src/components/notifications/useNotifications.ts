@@ -23,41 +23,42 @@ export interface NotificationFeed {
   markAllRead: () => void;
 }
 
-/** Notifying items from the shared activity poll, with per-viewer read state. */
+/**
+ * Everything the shell needs about notifications, in one place: notifying
+ * items from the shared activity poll, per-viewer read state, and the chime.
+ * Call it once (the shell does) — the chime fires when a poll brings a
+ * notifying item newer than anything seen this session. The first load only
+ * sets the mark, so opening the admin is silent (and the engine stays silent
+ * until the operator has interacted with the page anyway).
+ */
 export function useNotificationFeed(): NotificationFeed {
   const activity = useActivityQuery();
   const lastSeenAt = useNotificationReadStore((s) => s.lastSeenAt);
   const markRead = useNotificationReadStore((s) => s.markAllRead);
   const items = useMemo(() => notifyingItems(activity.data?.items), [activity.data]);
-  const unreadCount = items.filter((i) => isUnread(i, lastSeenAt)).length;
+  const unreadCount = useMemo(
+    () => items.filter((i) => isUnread(i, lastSeenAt)).length,
+    [items, lastSeenAt],
+  );
 
+  const highWater = useRef<number | null>(null);
+  useEffect(() => {
+    if (!activity.data) return;
+    const check = checkFresh(highWater.current, items);
+    highWater.current = check.highWater;
+    if (check.fresh) playCue(SoundCues.CHIME);
+  }, [activity.data, items]);
+
+  const { refetch } = activity;
   return {
     items,
     unreadCount,
     lastSeenAt,
     isLoading: activity.isPending,
     isError: activity.isError,
-    refetch: () => void activity.refetch(),
+    refetch: () => void refetch(),
     // Mark by the newest item's server time, not the local clock: a laptop
     // running fast must not silently swallow the next few arrivals.
     markAllRead: () => markRead(newestAt(items) ?? Date.now()),
   };
-}
-
-/**
- * Mounted once, in the shell: chimes when a poll brings a notifying item
- * newer than anything seen this session. The first load only sets the mark,
- * so opening the admin is silent (and the engine stays silent until the
- * operator has interacted with the page anyway).
- */
-export function useNotificationChime(): void {
-  const activity = useActivityQuery();
-  const highWater = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (!activity.data) return;
-    const check = checkFresh(highWater.current, notifyingItems(activity.data.items));
-    highWater.current = check.highWater;
-    if (check.fresh) playCue(SoundCues.CHIME);
-  }, [activity.data]);
 }

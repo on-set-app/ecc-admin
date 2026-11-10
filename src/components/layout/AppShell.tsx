@@ -6,10 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
 import { NotificationDrawer } from '@/components/notifications/NotificationDrawer';
-import {
-  useNotificationChime,
-  useNotificationFeed,
-} from '@/components/notifications/useNotifications';
+import { useNotificationFeed } from '@/components/notifications/useNotifications';
 import { playCue, SoundCues } from '@/lib/sound';
 
 import styles from './AppShell.module.css';
@@ -26,7 +23,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const feed = useNotificationFeed();
-  useNotificationChime();
 
   const current = activeNav(pathname);
   // Until antd has measured (first client render) assume a wide screen.

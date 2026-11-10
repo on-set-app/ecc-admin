@@ -2,8 +2,10 @@ import { ATTACK_SECONDS, CUE_NOTES, MASTER_GAIN, type SoundCue } from './cues';
 
 // =============================================================================
 // The sound engine. Browser autoplay rules (and good manners) mean nothing
-// plays until the operator has interacted with the page: the AudioContext is
-// created lazily on the first cue after a gesture, never on load or on a poll.
+// plays until the operator has interacted with the page. The AudioContext is
+// created and resumed inside that first gesture (Safari keeps a context made
+// outside a gesture suspended). A cue asked for while the context is not
+// running is dropped, not queued: a chime that plays late is worse than none.
 // =============================================================================
 
 /** The slice of AudioContext the engine uses (mockable in tests). */
@@ -17,7 +19,7 @@ export interface AudioContextLike {
 }
 
 export interface SoundEngine {
-  /** Record that the user has interacted (pointerdown / keydown). */
+  /** Call from inside the first pointerdown/keydown: creates and resumes the context. */
   noteGesture(): void;
   hasGesture(): boolean;
   /** Plays when enabled and after a gesture. Returns whether it scheduled anything. */
@@ -58,16 +60,27 @@ export function createSoundEngine(createContext: AudioContextFactory): SoundEngi
     return master ? { ctx, master } : null;
   };
 
+  const resume = (audio: { ctx: AudioContextLike }) => {
+    if (audio.ctx.state !== 'running') audio.ctx.resume().catch(() => undefined);
+  };
+
   return {
     noteGesture() {
       gestured = true;
+      const audio = ensureContext();
+      if (audio) resume(audio);
     },
     hasGesture: () => gestured,
     play(cue, enabled) {
       if (!enabled || !gestured) return false;
       const audio = ensureContext();
       if (!audio) return false;
-      if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => undefined);
+      if (audio.ctx.state !== 'running') {
+        // Suspended (tab backgrounded, Safari policy…): try to wake it for
+        // next time, and drop this cue rather than let it play late.
+        resume(audio);
+        return false;
+      }
       scheduleCue(audio.ctx, audio.master, cue);
       return true;
     },

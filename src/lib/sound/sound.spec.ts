@@ -50,14 +50,23 @@ describe('createSoundEngine gating', () => {
   });
 
   it('stays silent when sound is disabled, even after a gesture', () => {
-    const factory = vi.fn(() => mockContext().ctx);
-    const engine = createSoundEngine(factory);
+    const mock = mockContext();
+    const engine = createSoundEngine(() => mock.ctx);
     engine.noteGesture();
     expect(engine.play('chime', false)).toBe(false);
-    expect(factory).not.toHaveBeenCalled();
+    expect(mock.oscillators).toHaveLength(0);
   });
 
-  it('creates the context lazily, once, and schedules every note of the cue', () => {
+  it('creates and resumes the context inside the first gesture (Safari)', () => {
+    const mock = mockContext('suspended');
+    const factory = vi.fn(() => mock.ctx);
+    const engine = createSoundEngine(factory);
+    engine.noteGesture();
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(mock.ctx.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates the context once and schedules every note of the cue', () => {
     const mock = mockContext();
     const factory = vi.fn(() => mock.ctx);
     const engine = createSoundEngine(factory);
@@ -73,12 +82,14 @@ describe('createSoundEngine gating', () => {
     expect(mock.gains[0].gain.value).toBe(MASTER_GAIN);
   });
 
-  it('resumes a suspended context', () => {
+  it('drops a cue while the context is suspended instead of playing it late', () => {
     const mock = mockContext('suspended');
     const engine = createSoundEngine(() => mock.ctx);
     engine.noteGesture();
-    engine.play('tick', true);
-    expect(mock.ctx.resume).toHaveBeenCalled();
+    expect(engine.play('chime', true)).toBe(false);
+    expect(mock.oscillators).toHaveLength(0);
+    // …and tries to wake it for next time.
+    expect(mock.ctx.resume).toHaveBeenCalledTimes(2);
   });
 
   it('fails quietly without Web Audio', () => {
