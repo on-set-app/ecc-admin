@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { splitBetween } from './betweenLines';
+import { curveMonotoneX, line } from 'd3-shape';
+
+import { monotoneAt, monotoneTangents, splitBetween, splitBetweenSmooth } from './betweenLines';
 
 describe('splitBetween', () => {
   it('returns nothing for empty series', () => {
@@ -55,5 +57,82 @@ describe('splitBetween', () => {
   it('copes with a single point and mismatched lengths', () => {
     expect(splitBetween([1], [2])).toEqual([{ upper: 'b', points: [{ x: 0, a: 1, b: 2 }] }]);
     expect(splitBetween([1, 2, 3], [0, 0])[0].points).toHaveLength(2);
+  });
+});
+
+/** Midpoints of every cubic in a d3 path (x controls sit at thirds, so u = 0.5 is x + 0.5). */
+function d3Midpoints(values: number[]): Array<{ x: number; y: number }> {
+  const path = line<number>()
+    .x((_, i) => i)
+    .y((v) => v)
+    .curve(curveMonotoneX)(values) as string;
+  const cubics = [...path.matchAll(/C([^C]+)/g)].map((m) => m[1].split(/[ ,]/).map(Number));
+  let start = { x: 0, y: values[0] };
+  return cubics.map(([x1, y1, x2, y2, x, y]) => {
+    const mid = {
+      x: 0.125 * start.x + 0.375 * x1 + 0.375 * x2 + 0.125 * x,
+      y: 0.125 * start.y + 0.375 * y1 + 0.375 * y2 + 0.125 * y,
+    };
+    start = { x, y };
+    return mid;
+  });
+}
+
+describe('monotone curve (matches d3 curveMonotoneX)', () => {
+  it.each([[[3, 8, 2, 9, 9, 1, 4]], [[0, 0, 5, 5, 0]], [[10, 20, 30, 25, 26, 80, 79, 0, 12, 12]]])(
+    'evaluates the same curve as d3 for %j',
+    (values) => {
+      const tangents = monotoneTangents(values);
+      for (const mid of d3Midpoints(values)) {
+        // d3's path text rounds coordinates, hence 3 decimals.
+        expect(monotoneAt(values, tangents, mid.x)).toBeCloseTo(mid.y, 3);
+      }
+    },
+  );
+
+  it('passes through every point and never overshoots a flat or monotone run', () => {
+    const values = [0, 10, 10, 20];
+    const t = monotoneTangents(values);
+    values.forEach((v, i) => expect(monotoneAt(values, t, i)).toBe(v));
+    for (let x = 1; x <= 2; x += 0.1) expect(monotoneAt(values, t, x)).toBeCloseTo(10, 9);
+  });
+
+  it('is a straight line for two points', () => {
+    const t = monotoneTangents([0, 4]);
+    expect(monotoneAt([0, 4], t, 0.25)).toBeCloseTo(1);
+  });
+});
+
+describe('splitBetweenSmooth', () => {
+  it('finds mirror-image crossings for mirror-image series', () => {
+    // a(u) = -2u³ + 6u on the first bucket (end tangent 6, peak tangent 0)
+    // meets b = 4 - a where a = 2: u ≈ 0.3473.
+    const segments = splitBetweenSmooth([0, 4, 0], [4, 0, 4], 48);
+    expect(segments.map((s) => s.upper)).toEqual(['b', 'a', 'b']);
+    const first = segments[1].points[0];
+    const second = segments[2].points[0];
+    expect(first.x).toBeCloseTo(0.3473, 3);
+    expect(first.a).toBeCloseTo(2, 2);
+    expect(second.x).toBeCloseTo(2 - first.x, 6);
+  });
+
+  it('puts crossing points on both curves', () => {
+    const a = [5, 30, 12, 40, 8];
+    const b = [20, 10, 25, 15, 30];
+    const ta = monotoneTangents(a);
+    const tb = monotoneTangents(b);
+    const segments = splitBetweenSmooth(a, b, 24);
+    expect(segments.length).toBeGreaterThan(2);
+    for (const segment of segments.slice(1)) {
+      const crossing = segment.points[0];
+      expect(Math.abs(monotoneAt(a, ta, crossing.x) - crossing.a)).toBeLessThan(0.05);
+      expect(Math.abs(monotoneAt(b, tb, crossing.x) - crossing.b)).toBeLessThan(0.05);
+    }
+  });
+
+  it('keeps bucket ends in index units', () => {
+    const [only] = splitBetweenSmooth([5, 6, 7], [1, 2, 3]);
+    expect(only.points[0].x).toBe(0);
+    expect(only.points.at(-1)?.x).toBe(2);
   });
 });

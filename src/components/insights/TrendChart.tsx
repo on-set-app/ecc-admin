@@ -1,6 +1,6 @@
 'use client';
 
-import { curveLinear } from '@visx/curve';
+import { curveLinear, curveMonotoneX } from '@visx/curve';
 import { Group } from '@visx/group';
 import { PatternLines } from '@visx/pattern';
 import { ParentSize } from '@visx/responsive';
@@ -10,7 +10,7 @@ import { motion } from 'motion/react';
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 import { AXIS_LABEL_STYLE, useChartTheme } from '@/components/charts';
-import { splitBetween } from '@/components/charts/betweenLines';
+import { splitBetweenSmooth } from '@/components/charts/betweenLines';
 import { EASE_OUT, useReducedMotion } from '@/components/motion';
 import { formatBucketLabel } from '@/lib/metricsFormat';
 import type { MetricsBucket } from '@/shared';
@@ -142,7 +142,12 @@ function TrendSvg({
     const max = Math.max(1, ...applications, ...bookings);
     return scaleLinear<number>({ domain: [0, max], range: [innerH, 0], nice: true });
   }, [applications, bookings, innerH]);
-  const segments = useMemo(() => splitBetween(applications, bookings), [applications, bookings]);
+  // The hatch follows the same monotone curve as the lines (sampled densely,
+  // drawn linear), so it meets them at every crossing.
+  const segments = useMemo(
+    () => splitBetweenSmooth(applications, bookings),
+    [applications, bookings],
+  );
 
   const labelTarget = Math.max(2, Math.min(X_LABEL_MAX, Math.floor(innerW / X_LABEL_MIN_SPACING)));
   const step = Math.max(1, Math.ceil(n / labelTarget));
@@ -232,7 +237,7 @@ function TrendSvg({
             data={indices}
             x={(i) => x(i)}
             y={(i) => y(applications[i])}
-            curve={curveLinear}
+            curve={curveMonotoneX}
           >
             {({ path }) => (
               <motion.path
@@ -249,7 +254,7 @@ function TrendSvg({
               />
             )}
           </LinePath>
-          <LinePath data={indices} x={(i) => x(i)} y={(i) => y(bookings[i])} curve={curveLinear}>
+          <LinePath data={indices} x={(i) => x(i)} y={(i) => y(bookings[i])} curve={curveMonotoneX}>
             {({ path }) => (
               <motion.path
                 key={`b-${drawKey}`}
