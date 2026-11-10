@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { useChartTheme } from '@/components/charts';
 import { mixHex, sequentialColor } from '@/components/charts/colorScale';
@@ -81,6 +81,21 @@ export function DecisionHeatmap({ heatmap, range }: DecisionHeatmapProps) {
     focus(next);
   };
 
+  // The colour matrix depends on data and theme only — not on hover.
+  const colors = useMemo(
+    () =>
+      HEATMAP_DAYS.map((_, row) =>
+        HOURS.map((hour) => sequentialColor(heatmap[row]?.[hour] ?? 0, max, ramp)),
+      ),
+    [heatmap, max, ramp],
+  );
+  const onEnter = useCallback((row: number, hour: number) => setActive({ row, hour }), []);
+  const onFocusCell = useCallback((row: number, hour: number) => {
+    setFocusCell({ row, hour });
+    setActive({ row, hour });
+  }, []);
+  const onLeave = useCallback(() => setActive(null), []);
+
   const activeValue = active ? (heatmap[active.row]?.[active.hour] ?? 0) : 0;
 
   return (
@@ -111,36 +126,21 @@ export function DecisionHeatmap({ heatmap, range }: DecisionHeatmapProps) {
               <span role="rowheader" className={`${styles.heatDay} slate-caps`}>
                 {day}
               </span>
-              {HOURS.map((hour) => {
-                const value = heatmap[row]?.[hour] ?? 0;
-                const isFocusStop = focusCell.row === row && focusCell.hour === hour;
-                const isActive = active?.row === row && active.hour === hour;
-                return (
-                  <motion.div
-                    key={hour}
-                    role="gridcell"
-                    tabIndex={isFocusStop ? 0 : -1}
-                    data-cell={`${row}-${hour}`}
-                    data-active={isActive}
-                    aria-label={heatmapCellLabel(row, hour, value)}
-                    className={styles.heatCell}
-                    style={{ backgroundColor: sequentialColor(value, max, ramp) }}
-                    initial={reduced ? false : { opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{
-                      duration: reduced ? 0 : FADE_SECONDS,
-                      ease: EASE_OUT,
-                      delay: reduced ? 0 : hour * COLUMN_STAGGER_SECONDS,
-                    }}
-                    onPointerEnter={() => setActive({ row, hour })}
-                    onFocus={() => {
-                      setFocusCell({ row, hour });
-                      setActive({ row, hour });
-                    }}
-                    onBlur={() => setActive(null)}
-                  />
-                );
-              })}
+              {HOURS.map((hour) => (
+                <HeatCell
+                  key={hour}
+                  row={row}
+                  hour={hour}
+                  value={heatmap[row]?.[hour] ?? 0}
+                  color={colors[row][hour]}
+                  focusStop={focusCell.row === row && focusCell.hour === hour}
+                  active={active?.row === row && active.hour === hour}
+                  reduced={reduced}
+                  onEnter={onEnter}
+                  onFocusCell={onFocusCell}
+                  onLeave={onLeave}
+                />
+              ))}
             </div>
           ))}
         </div>
@@ -186,3 +186,52 @@ export function DecisionHeatmap({ heatmap, range }: DecisionHeatmapProps) {
     </div>
   );
 }
+
+interface HeatCellProps {
+  row: number;
+  hour: number;
+  value: number;
+  color: string;
+  focusStop: boolean;
+  active: boolean;
+  reduced: boolean;
+  onEnter: (row: number, hour: number) => void;
+  onFocusCell: (row: number, hour: number) => void;
+  onLeave: () => void;
+}
+
+/** One hour of one weekday. Memoised: a hover re-renders the two cells that change, not 168. */
+const HeatCell = memo(function HeatCell({
+  row,
+  hour,
+  value,
+  color,
+  focusStop,
+  active,
+  reduced,
+  onEnter,
+  onFocusCell,
+  onLeave,
+}: HeatCellProps) {
+  return (
+    <motion.div
+      role="gridcell"
+      tabIndex={focusStop ? 0 : -1}
+      data-cell={`${row}-${hour}`}
+      data-active={active}
+      aria-label={heatmapCellLabel(row, hour, value)}
+      className={styles.heatCell}
+      style={{ backgroundColor: color }}
+      initial={reduced ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{
+        duration: reduced ? 0 : FADE_SECONDS,
+        ease: EASE_OUT,
+        delay: reduced ? 0 : hour * COLUMN_STAGGER_SECONDS,
+      }}
+      onPointerEnter={() => onEnter(row, hour)}
+      onFocus={() => onFocusCell(row, hour)}
+      onBlur={onLeave}
+    />
+  );
+});

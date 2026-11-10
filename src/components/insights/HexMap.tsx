@@ -2,16 +2,17 @@
 
 import { Segmented } from 'antd';
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { useChartTheme } from '@/components/charts';
 import { rampStops, sequentialColor, textOn } from '@/components/charts/colorScale';
 import { EmptyState } from '@/components/metrics/States';
+import { Bidi } from '@/components/text/Bidi';
 import { EASE_OUT, useReducedMotion } from '@/components/motion';
 import type { MetricsGeo } from '@/shared';
 import type { EgyptGovernorate } from '@/shared/taxonomy/egypt';
 
-import { EGYPT_HEX_LAYOUT, hexCenter, hexDistance, hexPoints } from './egyptHexLayout';
+import { EGYPT_HEX_LAYOUT, hexCenter, hexDistance, hexPoints, hexStep } from './egyptHexLayout';
 import { GEO_METRIC_FIELD, GEO_METRIC_LABELS, GeoMetricValues, type GeoMetric } from './geoMetric';
 import styles from './Insights.module.css';
 
@@ -51,6 +52,7 @@ interface HexMapProps {
 export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
   const field = GEO_METRIC_FIELD[metric];
   const [active, setActive] = useState<EgyptGovernorate | null>(null);
+  const [focusStop, setFocusStop] = useState<EgyptGovernorate>('Cairo');
   const [entered, setEntered] = useState(false);
   const theme = useChartTheme();
   const reduced = useReducedMotion();
@@ -70,7 +72,7 @@ export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
     return map;
   }, [geo, field]);
   const max = Math.max(0, ...values.values());
-  const total = [...values.values()].reduce((a, b) => a + b, 0);
+  const total = useMemo(() => [...values.values()].reduce((a, b) => a + b, 0), [values]);
   // Single-hue OKLCH ramp toward amber: chip for the fewest, accent for the
   // most. Zero stays an empty surface cell with a hairline.
   const ramp = useMemo(
@@ -78,16 +80,57 @@ export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
     [theme],
   );
   const legend = useMemo(() => rampStops(ramp.low, ramp.high), [ramp]);
-  const fillFor = (n: number) => sequentialColor(n, max, ramp);
   const noun = GEO_METRIC_LABELS[metric].noun;
-  const top = [...geo.rows]
-    .map((r) => ({ governorate: r.governorate, value: r[field] }))
-    .filter((r) => r.value > 0)
-    .sort((a, b) => b.value - a.value || a.governorate.localeCompare(b.governorate))
-    .slice(0, TOP_N);
+  // Colours and labels change with data/theme only, not on hover.
+  const cells = useMemo(
+    () =>
+      CELLS.map((cell) => {
+        const value = values.get(cell.governorate) ?? 0;
+        const fill = sequentialColor(value, max, ramp);
+        return {
+          ...cell,
+          value,
+          fill,
+          textFill: value > 0 ? textOn(fill, '#121212', '#FFFFFF') : theme.tertiary,
+          label: `${cell.governorate}: ${value.toLocaleString('en-US')} ${noun(value)}`,
+        };
+      }),
+    [values, max, ramp, theme.tertiary, noun],
+  );
+  const top = useMemo(
+    () =>
+      [...geo.rows]
+        .map((r) => ({ governorate: r.governorate, value: r[field] }))
+        .filter((r) => r.value > 0)
+        .sort((a, b) => b.value - a.value || a.governorate.localeCompare(b.governorate))
+        .slice(0, TOP_N),
+    [geo, field],
+  );
 
-  const activeCell = active ? CELLS.find((c) => c.governorate === active) : null;
-  const activeValue = active ? (values.get(active) ?? 0) : 0;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const focusCell = (governorate: EgyptGovernorate) => {
+    setFocusStop(governorate);
+    setActive(governorate);
+    svgRef.current
+      ?.querySelector<SVGGElement>(`[data-governorate="${governorate}"]`)
+      ?.focus({ preventScroll: true });
+  };
+  const onKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
+    const next = hexStep(focusStop, e.key);
+    if (!next) return;
+    e.preventDefault();
+    focusCell(next);
+  };
+  const onEnter = useCallback((g: EgyptGovernorate) => setActive(g), []);
+  const onLeave = useCallback(() => setActive(null), []);
+  const onFocusCell = useCallback((g: EgyptGovernorate) => {
+    setFocusStop(g);
+    setActive(g);
+  }, []);
+
+  const activeCell = active ? cells.find((c) => c.governorate === active) : null;
+  const activeValue = activeCell?.value ?? 0;
+  const metricLabel = GEO_METRIC_LABELS[metric].label;
 
   return (
     <div className={styles.geoLayout}>
@@ -106,54 +149,31 @@ export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
           />
         </div>
         <div className={styles.geoMap}>
+          {/* One tab stop; arrow keys, Home and End move between governorates. */}
           <svg
+            ref={svgRef}
             viewBox={`${MIN_X} ${MIN_Y} ${VIEW_W} ${VIEW_H}`}
             role="list"
-            aria-label={`Egypt by governorate: ${GEO_METRIC_LABELS[metric].label.toLowerCase()}`}
+            aria-label={`Egypt by governorate: ${metricLabel.toLowerCase()}. Use the arrow keys to move between governorates.`}
             className={styles.geoSvg}
+            onKeyDown={onKeyDown}
           >
-            {CELLS.map((cell) => {
-              const value = values.get(cell.governorate) ?? 0;
-              const fill = fillFor(value);
-              const isActive = active === cell.governorate;
-              return (
-                <g
-                  key={cell.governorate}
-                  role="listitem"
-                  tabIndex={0}
-                  data-governorate={cell.governorate}
-                  aria-label={`${cell.governorate}: ${value.toLocaleString('en-US')} ${noun(value)}`}
-                  className={styles.hex}
-                  onPointerEnter={() => setActive(cell.governorate)}
-                  onPointerLeave={() => setActive(null)}
-                  onFocus={() => setActive(cell.governorate)}
-                  onBlur={() => setActive(null)}
-                >
-                  <motion.polygon
-                    points={hexPoints(cell.cx, cell.cy, CELL - GAP)}
-                    initial={reduced ? false : { fill: ramp.empty, opacity: 0.4 }}
-                    animate={{ fill, opacity: 1 }}
-                    transition={{
-                      duration: reduced ? 0 : FILL_SECONDS,
-                      ease: EASE_OUT,
-                      delay: reduced || entered ? 0 : cell.ripple * RIPPLE_SECONDS,
-                    }}
-                    stroke={isActive ? theme.ink : value > 0 ? 'transparent' : theme.grid}
-                    strokeWidth={isActive ? 2 : 1}
-                  />
-                  <text
-                    x={cell.cx}
-                    y={cell.cy}
-                    dy="0.35em"
-                    textAnchor="middle"
-                    className={styles.hexCode}
-                    fill={value > 0 ? textOn(fill, '#121212', '#FFFFFF') : theme.tertiary}
-                  >
-                    {cell.code}
-                  </text>
-                </g>
-              );
-            })}
+            {cells.map((cell) => (
+              <HexCellView
+                key={cell.governorate}
+                cell={cell}
+                active={active === cell.governorate}
+                focusStop={focusStop === cell.governorate}
+                emptyFill={ramp.empty}
+                ink={theme.ink}
+                hairline={theme.grid}
+                delay={reduced || entered ? 0 : cell.ripple * RIPPLE_SECONDS}
+                reduced={reduced}
+                onEnter={onEnter}
+                onLeave={onLeave}
+                onFocusCell={onFocusCell}
+              />
+            ))}
           </svg>
           {activeCell && (
             <div
@@ -165,9 +185,11 @@ export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
               }}
               aria-hidden="true"
             >
-              <p className={`${styles.tooltipTitle} slate-caps`}>{activeCell.governorate}</p>
+              <p className={`${styles.tooltipTitle} slate-caps`}>
+                <Bidi>{activeCell.governorate}</Bidi>
+              </p>
               <p className={styles.tooltipRow}>
-                {GEO_METRIC_LABELS[metric].label}
+                {metricLabel}
                 <strong>{activeValue.toLocaleString('en-US')}</strong>
               </p>
               {total > 0 && (
@@ -179,6 +201,26 @@ export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="sr-only">
+        <table>
+          <caption>{metricLabel} by governorate</caption>
+          <thead>
+            <tr>
+              <th scope="col">Governorate</th>
+              <th scope="col">{metricLabel}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cells.map((cell) => (
+              <tr key={cell.governorate}>
+                <th scope="row">{cell.governorate}</th>
+                <td>{cell.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       <div className={styles.geoSide}>
@@ -213,7 +255,7 @@ export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
                 <span className={`${styles.topRank} slate-caps`}>
                   {String(i + 1).padStart(2, '0')}
                 </span>
-                <span className={styles.topName}>{row.governorate}</span>
+                <Bidi className={styles.topName}>{row.governorate}</Bidi>
                 <span className={styles.topValue}>{row.value.toLocaleString('en-US')}</span>
                 <span className={`${styles.topShare} slate-caps`}>
                   {total > 0 ? `${Math.round((row.value / total) * 100)}%` : ''}
@@ -226,3 +268,65 @@ export function HexMap({ geo, metric, onMetricChange }: HexMapProps) {
     </div>
   );
 }
+
+interface HexCellViewProps {
+  cell: (typeof CELLS)[number] & { value: number; fill: string; textFill: string; label: string };
+  active: boolean;
+  focusStop: boolean;
+  emptyFill: string;
+  ink: string;
+  hairline: string;
+  delay: number;
+  reduced: boolean;
+  onEnter: (g: EgyptGovernorate) => void;
+  onLeave: () => void;
+  onFocusCell: (g: EgyptGovernorate) => void;
+}
+
+/** One governorate. Memoised: hovering a cell re-renders only the two that change. */
+const HexCellView = memo(function HexCellView({
+  cell,
+  active,
+  focusStop,
+  emptyFill,
+  ink,
+  hairline,
+  delay,
+  reduced,
+  onEnter,
+  onLeave,
+  onFocusCell,
+}: HexCellViewProps) {
+  return (
+    <g
+      role="listitem"
+      tabIndex={focusStop ? 0 : -1}
+      data-governorate={cell.governorate}
+      aria-label={cell.label}
+      className={styles.hex}
+      onPointerEnter={() => onEnter(cell.governorate)}
+      onPointerLeave={onLeave}
+      onFocus={() => onFocusCell(cell.governorate)}
+      onBlur={onLeave}
+    >
+      <motion.polygon
+        points={hexPoints(cell.cx, cell.cy, CELL - GAP)}
+        initial={reduced ? false : { fill: emptyFill, opacity: 0.4 }}
+        animate={{ fill: cell.fill, opacity: 1 }}
+        transition={{ duration: reduced ? 0 : FILL_SECONDS, ease: EASE_OUT, delay }}
+        stroke={active ? ink : cell.value > 0 ? 'transparent' : hairline}
+        strokeWidth={active ? 2 : 1}
+      />
+      <text
+        x={cell.cx}
+        y={cell.cy}
+        dy="0.35em"
+        textAnchor="middle"
+        className={styles.hexCode}
+        fill={cell.textFill}
+      >
+        {cell.code}
+      </text>
+    </g>
+  );
+});

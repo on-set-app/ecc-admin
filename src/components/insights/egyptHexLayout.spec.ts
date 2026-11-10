@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { EgyptGovernorates } from '@/shared/taxonomy/egypt';
 
-import { EGYPT_HEX_LAYOUT, hexCenter, hexDistance, hexPoints } from './egyptHexLayout';
+import {
+  EGYPT_HEX_LAYOUT,
+  HEX_READING_ORDER,
+  hexCenter,
+  hexDistance,
+  hexPoints,
+  hexStep,
+} from './egyptHexLayout';
 
 describe('EGYPT_HEX_LAYOUT', () => {
   const entries = Object.entries(EGYPT_HEX_LAYOUT);
@@ -42,5 +49,35 @@ describe('hex geometry', () => {
 
   it('draws six corners', () => {
     expect(hexPoints(0, 0, 10).split(' ')).toHaveLength(6);
+  });
+});
+
+describe('hex keyboard navigation', () => {
+  it('reads coast first, west to east', () => {
+    expect(HEX_READING_ORDER[0]).toBe('Matrouh');
+    expect(HEX_READING_ORDER.slice(0, 3)).toEqual(['Matrouh', 'Alexandria', 'Kafr El Sheikh']);
+    expect(HEX_READING_ORDER.at(-1)).toBe('Aswan');
+    expect(HEX_READING_ORDER).toHaveLength(27);
+  });
+
+  it('moves left/right in reading order and clamps at the ends', () => {
+    expect(hexStep('Alexandria', 'ArrowRight')).toBe('Kafr El Sheikh');
+    expect(hexStep('Alexandria', 'ArrowLeft')).toBe('Matrouh');
+    expect(hexStep('Matrouh', 'ArrowLeft')).toBe('Matrouh');
+    expect(hexStep('Aswan', 'ArrowRight')).toBe('Aswan');
+  });
+
+  it('moves up/down to the nearest cell in the next row', () => {
+    expect(hexStep('Cairo', 'ArrowUp')).toBe('Qalyubia');
+    expect(hexStep('Cairo', 'ArrowDown')).toBe('Beni Suef');
+    expect(hexStep('Luxor', 'ArrowDown')).toBe('Aswan');
+    expect(hexStep('Aswan', 'ArrowDown')).toBe('Aswan');
+    expect(hexStep('North Sinai', 'ArrowUp')).toBe('North Sinai');
+  });
+
+  it('jumps with Home/End and ignores other keys', () => {
+    expect(hexStep('Cairo', 'Home')).toBe('Matrouh');
+    expect(hexStep('Cairo', 'End')).toBe('Aswan');
+    expect(hexStep('Cairo', 'a')).toBeNull();
   });
 });

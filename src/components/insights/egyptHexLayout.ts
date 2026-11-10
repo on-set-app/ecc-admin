@@ -73,3 +73,53 @@ export function hexPoints(cx: number, cy: number, size: number): string {
 export function hexDistance(a: Pick<HexCell, 'q' | 'r'>, b: Pick<HexCell, 'q' | 'r'>): number {
   return (Math.abs(a.q - b.q) + Math.abs(a.q + a.r - b.q - b.r) + Math.abs(a.r - b.r)) / 2;
 }
+
+// --- Keyboard navigation (one roving tab stop over the map) -----------------
+
+const ALL = Object.keys(EGYPT_HEX_LAYOUT) as EgyptGovernorate[];
+const centerOf = (g: EgyptGovernorate) => hexCenter(EGYPT_HEX_LAYOUT[g]);
+
+/** Governorates in reading order: coast first, west to east within a row. */
+export const HEX_READING_ORDER: readonly EgyptGovernorate[] = [...ALL].sort(
+  (a, b) => EGYPT_HEX_LAYOUT[a].r - EGYPT_HEX_LAYOUT[b].r || centerOf(a).x - centerOf(b).x,
+);
+
+/** The nearest cell (by x) in the closest row above (-1) or below (+1) that has one. */
+function verticalNeighbor(from: EgyptGovernorate, direction: -1 | 1): EgyptGovernorate | null {
+  const { r } = EGYPT_HEX_LAYOUT[from];
+  const rows = ALL.map((g) => EGYPT_HEX_LAYOUT[g].r);
+  const target =
+    direction < 0
+      ? Math.max(-Infinity, ...rows.filter((x) => x < r))
+      : Math.min(Infinity, ...rows.filter((x) => x > r));
+  if (!Number.isFinite(target)) return null;
+  const x = centerOf(from).x;
+  return ALL.filter((g) => EGYPT_HEX_LAYOUT[g].r === target).reduce((best, g) =>
+    Math.abs(centerOf(g).x - x) < Math.abs(centerOf(best).x - x) ? g : best,
+  );
+}
+
+/**
+ * Where a key press moves focus: ←/→ through reading order, ↑/↓ to the
+ * nearest cell in the neighbouring row, Home/End to the first/last cell.
+ * Null when the key is not a navigation key (or there is nowhere to go).
+ */
+export function hexStep(from: EgyptGovernorate, key: string): EgyptGovernorate | null {
+  const i = HEX_READING_ORDER.indexOf(from);
+  switch (key) {
+    case 'ArrowRight':
+      return HEX_READING_ORDER[Math.min(HEX_READING_ORDER.length - 1, i + 1)];
+    case 'ArrowLeft':
+      return HEX_READING_ORDER[Math.max(0, i - 1)];
+    case 'ArrowUp':
+      return verticalNeighbor(from, -1) ?? from;
+    case 'ArrowDown':
+      return verticalNeighbor(from, 1) ?? from;
+    case 'Home':
+      return HEX_READING_ORDER[0];
+    case 'End':
+      return HEX_READING_ORDER[HEX_READING_ORDER.length - 1];
+    default:
+      return null;
+  }
+}

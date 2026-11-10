@@ -34,6 +34,26 @@ describe('HexMap', () => {
     expect(top.map((li) => li.textContent)).toEqual(['01Cairo12075%', '02Giza4025%']);
   });
 
+  it('is one tab stop; arrow keys move between governorates', () => {
+    const { container } = render(
+      <HexMap geo={geo} metric="talent" onMetricChange={() => undefined} />,
+    );
+    expect(container.querySelectorAll('[data-governorate][tabindex="0"]')).toHaveLength(1);
+    const cairo = screen.getByRole('listitem', { name: 'Cairo: 120 talent' });
+    cairo.focus();
+    fireEvent.keyDown(cairo, { key: 'ArrowUp' });
+    expect(document.activeElement).toHaveAttribute('data-governorate', 'Qalyubia');
+    fireEvent.keyDown(document.activeElement as Element, { key: 'End' });
+    expect(document.activeElement).toHaveAttribute('data-governorate', 'Aswan');
+    expect(container.querySelectorAll('[data-governorate][tabindex="0"]')).toHaveLength(1);
+  });
+
+  it('lists every governorate in a table for screen readers', () => {
+    render(<HexMap geo={geo} metric="talent" onMetricChange={() => undefined} />);
+    const table = screen.getByRole('table', { name: 'Talent by governorate' });
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(27);
+  });
+
   it('shows the tooltip when a cell gets keyboard focus', () => {
     render(<HexMap geo={geo} metric="talent" onMetricChange={() => undefined} />);
     fireEvent.focus(screen.getByRole('listitem', { name: 'Giza: 40 talent' }));
