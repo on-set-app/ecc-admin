@@ -48,9 +48,12 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  // Browser extensions (e.g. Ember Inspector's data-ember-extension) stamp
-  // attributes on <html> before React hydrates, and the boot script sets
-  // data-theme; neither is a real mismatch.
+  // Browser extensions stamp attributes on <html> and <body> before React
+  // hydrates (Ember Inspector on <html>; Grammarly's data-gr-ext-installed /
+  // data-new-gr-c-s-check-loaded and ColorZilla's cz-shortcut-listen on
+  // <body>), and the boot script sets data-theme. None is a real mismatch.
+  // suppressHydrationWarning only covers these two elements' own attributes,
+  // so genuine mismatches deeper in the tree are still reported.
   return (
     <html
       lang="en"
@@ -60,7 +63,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <AntdRegistry>
           <AppProviders>{children}</AppProviders>
         </AntdRegistry>
