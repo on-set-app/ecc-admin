@@ -1,10 +1,14 @@
-import { ComingNext } from '@/components/layout/ComingNext';
+'use client';
 
-export default function InsightsPage() {
+import { Suspense } from 'react';
+
+import { InsightsPage } from '@/components/insights/InsightsPage';
+
+// useSearchParams (the ?range= URL state) needs a Suspense boundary.
+export default function Insights() {
   return (
-    <ComingNext
-      title="Insights"
-      summary="Growth, marketplace liquidity, booked EGP and where supply and demand sit across Egypt — across 7 days, 30 days, 90 days and 12 months."
-    />
+    <Suspense>
+      <InsightsPage />
+    </Suspense>
   );
 }

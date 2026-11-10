@@ -1,0 +1,456 @@
+/* Insights: KPI tiles, trend chart, funnel + health facts, hex map. */
+
+.loadingBlock {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+
+/* ---------- KPI tiles ---------- */
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.kpiTile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 18px 18px;
+}
+
+.kpiTile:not(:nth-child(3n + 1)) {
+  border-left: 1px solid var(--border);
+}
+
+.kpiTile:nth-child(n + 4) {
+  border-top: 1px solid var(--border);
+}
+
+.kpiTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+}
+
+.kpiLabel {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
+.kpiView {
+  flex: none;
+  font: 600 12px/16px var(--font-sans);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.kpiView:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.kpiValue {
+  margin-top: 8px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.kpiDelta {
+  margin: 4px 0 14px;
+  color: var(--text-tertiary);
+}
+
+.kpiDelta[data-direction='up'],
+.kpiDelta[data-direction='new'] {
+  color: var(--success-ink);
+}
+
+.kpiDeltaCaption {
+  color: var(--text-tertiary);
+}
+
+.kpiSpark {
+  display: block;
+  margin-top: auto;
+}
+
+/* ---------- Trend chart ---------- */
+
+.trend {
+  padding: 8px 4px 12px;
+}
+
+.trendFrame {
+  position: relative;
+  border-radius: var(--radius-md);
+}
+
+.trendFrame:focus-visible {
+  outline-offset: -2px;
+}
+
+.legendInline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.legendInline > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text-primary);
+}
+
+.swatch[data-series='b'] {
+  background: var(--accent);
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  min-width: 180px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-float),
+    inset 0 0 0 1px var(--border);
+  transform: translateX(12px);
+  pointer-events: none;
+}
+
+.tooltip[data-flip='true'] {
+  transform: translateX(calc(-100% - 12px));
+}
+
+.tooltipTitle {
+  margin: 0 0 6px;
+  color: var(--text-tertiary);
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tooltipRow strong {
+  margin-left: auto;
+  padding-left: 16px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltipGap {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- Funnel ---------- */
+
+.funnelLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+}
+
+.funnelBars {
+  min-width: 0;
+  padding: 16px 20px 18px;
+}
+
+.funnelList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.funnelStep {
+  display: grid;
+  gap: 2px;
+}
+
+.funnelConversion {
+  margin-top: 4px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
+.funnelRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.funnelRow .funnelTrack {
+  grid-column: 1 / -1;
+}
+
+.funnelLabel {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.funnelTrack {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.funnelBar {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--text-primary);
+  transform-origin: left center;
+}
+
+.funnelBar[data-last='true'] {
+  background: var(--accent);
+}
+
+.funnelValue {
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.facts {
+  margin: 0;
+  border-left: 1px solid var(--border);
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 20px;
+}
+
+.fact + .fact {
+  border-top: 1px solid var(--border);
+}
+
+.fact dt {
+  display: grid;
+  min-width: 0;
+}
+
+.factLabel {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.factHint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-tertiary);
+}
+
+.factValue {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Hex map ---------- */
+
+.geoLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+}
+
+.geoMapCol {
+  min-width: 0;
+  padding: 14px 16px 18px 20px;
+}
+
+.geoMetric {
+  margin-bottom: 8px;
+}
+
+.geoMap {
+  position: relative;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.geoSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.hex {
+  cursor: default;
+  outline: none;
+}
+
+.hex:focus-visible polygon {
+  stroke: var(--focus-ring);
+  stroke-width: 3px;
+}
+
+.hexCode {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+
+.geoSide {
+  min-width: 0;
+  padding: 16px 20px 18px;
+  border-left: 1px solid var(--border);
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--text-tertiary);
+}
+
+.legendRamp {
+  height: 8px;
+  border-radius: var(--radius-pill);
+}
+
+.legendRange {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+}
+
+.topTitle {
+  margin: 22px 0 6px;
+  color: var(--text-tertiary);
+}
+
+.topList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.topRow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto 34px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 0;
+}
+
+.topRow + .topRow {
+  border-top: 1px solid var(--border);
+}
+
+.topRank,
+.topShare {
+  color: var(--text-tertiary);
+}
+
+.topShare {
+  text-align: right;
+}
+
+.topName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.topValue {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 767px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpiTile:not(:nth-child(3n + 1)) {
+    border-left: 0;
+  }
+
+  .kpiTile:nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+
+  .kpiTile:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+
+  .kpiValue {
+    font-size: 24px;
+    line-height: 28px;
+  }
+
+  .funnelLayout,
+  .geoLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .facts,
+  .geoSide {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+}
