@@ -235,7 +235,8 @@ function VerificationsQueue() {
         size="large"
         destroyOnHidden
         extra={
-          selected?.status === 'PENDING' && (
+          selected?.status === 'PENDING' &&
+          selected.provider !== 'DIDIT' && (
             <Space>
               <Button danger icon={<CloseOutlined />} onClick={() => setDecision('reject')}>
                 Reject
@@ -254,6 +255,18 @@ function VerificationsQueue() {
         {selected && (
           <Space orientation="vertical" size="large" className="w-full">
             <ApplicantProfile verification={selected} />
+            {selected.provider === 'DIDIT' && (
+              <Alert
+                type={selected.providerEnvironment === 'sandbox' ? 'warning' : 'info'}
+                showIcon
+                title={
+                  selected.providerEnvironment === 'sandbox'
+                    ? 'Didit sandbox — simulated result'
+                    : 'Didit camera verification'
+                }
+                description={`Provider status: ${selected.providerStatus ?? 'Pending'}. Review cases in the Didit console; results sync automatically. Sandbox approvals do not grant a verified identity badge.`}
+              />
+            )}
             <Descriptions size="small" column={1} title="Applicant">
               <Descriptions.Item label="Legal name">
                 {selected.applicant.fullName ?? '—'}
@@ -271,10 +284,12 @@ function VerificationsQueue() {
               {selected.reviewedAt && (
                 <Descriptions.Item label="Decided">
                   {formatDateTime(selected.reviewedAt)} by{' '}
-                  {selected.reviewer?.email ??
-                    selected.reviewer?.fullName ??
-                    selected.reviewer?.userId ??
-                    'an admin'}
+                  {selected.provider === 'DIDIT'
+                    ? 'Didit'
+                    : (selected.reviewer?.email ??
+                      selected.reviewer?.fullName ??
+                      selected.reviewer?.userId ??
+                      'an admin')}
                 </Descriptions.Item>
               )}
               {selected.note && <Descriptions.Item label="Note">{selected.note}</Descriptions.Item>}
@@ -293,7 +308,13 @@ function VerificationsQueue() {
               <Typography.Title level={5}>
                 {isVerificationLinkKind(selected.kind) ? 'Link' : 'Document'}
               </Typography.Title>
-              <DocumentViewer verification={selected} />
+              {selected.provider === 'DIDIT' ? (
+                <Typography.Text type="secondary">
+                  Documents and selfies are processed by Didit. ON-SET stores the result only.
+                </Typography.Text>
+              ) : (
+                <DocumentViewer verification={selected} />
+              )}
             </div>
           </Space>
         )}
