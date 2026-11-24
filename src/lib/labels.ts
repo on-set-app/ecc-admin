@@ -1,3 +1,5 @@
+import type { Dialect } from '@/shared';
+
 // =============================================================================
 // Enum → operator-facing label (QA 2026-11-02: tables and tags showed raw
 // values like PENDING_REVIEW or OFF_PLATFORM_CONTACT). Explicit overrides for
@@ -45,6 +47,33 @@ export function humanizeEnum(value: string): string {
   if (words.length === 0) return value;
   const sentence = words.join(' ');
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
+/**
+ * Dialects (production round 2, decision 12). Their own map rather than
+ * ENUM_LABELS: OTHER collides with other enums, and typing it against the
+ * shared Dialect union makes a new dialect a compile error until labelled.
+ */
+export const DIALECT_LABELS: Readonly<Record<Dialect, string>> = {
+  EGYPTIAN: 'Egyptian (Cairene)',
+  SAIDI: 'Saidi',
+  ALEXANDRIAN: 'Alexandrian',
+  CANAL: 'Canal cities',
+  FELLAHI: 'Delta countryside',
+  BEDOUIN: 'Bedouin',
+  NUBIAN: 'Nubian',
+  KHALEEJI: 'Gulf',
+  LEVANTINE: 'Levantine',
+  IRAQI: 'Iraqi',
+  MAGHREBI: 'Maghrebi',
+  SUDANESE: 'Sudanese',
+  MSA: 'Modern Standard Arabic',
+  OTHER: 'Other dialect',
+};
+
+/** Label for a stored dialect; an unknown value is humanized, never raw. */
+export function dialectLabel(value: string): string {
+  return DIALECT_LABELS[value as Dialect] ?? humanizeEnum(value);
 }
 
 export function enumLabel(value: string | null | undefined): string {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { enumLabel, enumOptions, humanizeEnum } from './labels';
+import { DIALECT_LABELS, dialectLabel, enumLabel, enumOptions, humanizeEnum } from './labels';
+import { DialectValues } from '@/shared';
 
 describe('enumLabel', () => {
   it('humanizes a plain enum value', () => {
@@ -23,5 +24,18 @@ describe('enumLabel', () => {
       { value: 'OPEN', label: 'Open' },
       { value: 'REVIEWING', label: 'Reviewing' },
     ]);
+  });
+});
+
+describe('dialectLabel', () => {
+  it('labels every dialect, including the round-2 ones', () => {
+    expect(Object.keys(DIALECT_LABELS).sort()).toEqual([...DialectValues].sort());
+    expect(dialectLabel('SAIDI')).toBe('Saidi');
+    expect(dialectLabel('CANAL')).toBe('Canal cities');
+    expect(dialectLabel('MSA')).toBe('Modern Standard Arabic');
+  });
+
+  it('humanizes a value it does not know instead of printing it raw', () => {
+    expect(dialectLabel('NEW_DIALECT')).toBe('New dialect');
   });
 });
