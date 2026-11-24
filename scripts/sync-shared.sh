@@ -11,6 +11,8 @@ FILES=(
   constants/trust.ts
   constants/account-lifecycle.ts
   taxonomy/egypt.ts
+  taxonomy/skills.ts
+  taxonomy/skill-taxonomy.ts
   dto/common.ts
   dto/name.ts
   dto/auth.ts
