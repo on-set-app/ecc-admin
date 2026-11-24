@@ -45,6 +45,9 @@ export const ErrorCodes = {
   // The role stopped taking work: project not PUBLISHED, role closed, apply
   // deadline or shoot passed, or the producer's account is gone/suspended.
   ROLE_NOT_OPEN: "ROLE_NOT_OPEN",
+  // ON-SET 2 (R-16): the producer's private notes on one applicant are full
+  // (APPLICATION_NOTES_MAX_PER_APPLICATION). Delete one to add another.
+  APPLICATION_NOTE_LIMIT: "APPLICATION_NOTE_LIMIT",
 
   // Booking (Sprint 5)
   BOOKING_NOT_ALLOWED: "BOOKING_NOT_ALLOWED",
@@ -91,6 +94,24 @@ export const ErrorCodes = {
 
   // Talent comp-card (ON-SET Phase 4)
   TALENT_EXTERNAL_CREDIT_LIMIT: "TALENT_EXTERNAL_CREDIT_LIMIT",
+  // Block list full (BLOCKED_PRODUCERS_MAX): unblock someone to block more.
+  TALENT_BLOCK_LIMIT: "TALENT_BLOCK_LIMIT",
+  // ON-SET 2 (T-05): the talent already keeps SAVED_SEARCHES_MAX_PER_TALENT
+  // saved searches. Delete one to save another.
+  SAVED_SEARCH_LIMIT: "SAVED_SEARCH_LIMIT",
+  // ON-SET 2 (R-18): the project already has CLIENT_LINKS_MAX_ACTIVE_PER_PROJECT
+  // active client links. Turn one off to create (or turn on) another.
+  CLIENT_LINK_LIMIT: "CLIENT_LINK_LIMIT",
+  // More than CLIENT_LINK_MAX_ENTRIES people on one link (409, not 400: the
+  // request is well formed, the shortlist is just longer than a link takes).
+  CLIENT_LINK_ENTRY_LIMIT: "CLIENT_LINK_ENTRY_LIMIT",
+  // A client link can only be made for a project that has gone live and is
+  // not deleted or hidden by moderation.
+  CLIENT_LINK_PROJECT_NOT_LIVE: "CLIENT_LINK_PROJECT_NOT_LIVE",
+  // applicationIds must be distinct, on the chosen role, and not withdrawn.
+  CLIENT_LINK_APPLICATIONS_INVALID: "CLIENT_LINK_APPLICATIONS_INVALID",
+  // The client page already took CLIENT_LINK_MAX_SUBMISSIONS picks.
+  CLIENT_LINK_PICKS_FULL: "CLIENT_LINK_PICKS_FULL",
 
   // Consent / legal (ON-SET Phase 3)
   CONSENT_VERSION_UNKNOWN: "CONSENT_VERSION_UNKNOWN",
@@ -136,6 +157,9 @@ export const ErrorCodes = {
 
   // Shoot dates (ON-SET Phase 8) — required at submit, not at create.
   PROJECT_SHOOT_DATES_REQUIRED: "PROJECT_SHOOT_DATES_REQUIRED",
+  // Production round 2 (decision 6): city + governorate, same rule — a draft
+  // opens without them, submit refuses a project missing either.
+  PROJECT_LOCATION_REQUIRED: "PROJECT_LOCATION_REQUIRED",
 
   // Project close (ON-SET Phase 9). Close is refused, never destructive:
   // an ISSUED or ACCEPTED booking is work someone is counting on.

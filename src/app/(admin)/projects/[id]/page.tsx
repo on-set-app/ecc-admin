@@ -175,8 +175,10 @@ export default function ProjectReviewPage() {
             {reReview.edited && <Tag color="purple">Edited</Tag>}
             {hidden.hiddenAt && <Tag color="error">Hidden</Tag>}
             <Typography.Text type="secondary">
-              {enumLabel(project.type)} · {project.city}, {project.governorate} · created{' '}
-              {fmtDate(project.createdAt)}
+              {/* A draft may not have a location yet (decision 6). */}
+              {enumLabel(project.type)} ·{' '}
+              {[project.city, project.governorate].filter(Boolean).join(', ') || 'No location yet'}{' '}
+              · created {fmtDate(project.createdAt)}
             </Typography.Text>
           </Space>
           {moderator && project.moderatedAt && (
