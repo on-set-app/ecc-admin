@@ -39,6 +39,7 @@ import { SignalsCard } from '@/components/projects/SignalsCard';
 import { formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
 import { enumLabel } from '@/lib/labels';
+import { formatRoleLook } from '@/lib/roleLook';
 import { formatShoot } from '@/lib/shoot';
 import type { RejectProjectInput, RoleView } from '@/shared';
 
@@ -56,6 +57,8 @@ const roleColumns: ColumnsType<RoleView> = [
     width: 100,
     render: (_, r) => (r.ageMin || r.ageMax ? `${r.ageMin ?? '?'}–${r.ageMax ?? '?'}` : '—'),
   },
+  // Production round 2 (decision 14): optional height / weight ranges.
+  { title: 'Look', key: 'look', width: 170, render: (_, r) => formatRoleLook(r) },
   {
     title: 'Gender',
     dataIndex: 'gender',
