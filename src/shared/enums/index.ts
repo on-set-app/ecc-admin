@@ -197,14 +197,74 @@ export function normalizeTalentCategories(
   return out;
 }
 
+// Production round 2 (decision 12): fourteen dialects, listed here in picker
+// order (Egyptian group, Arabic group, OTHER last). The Postgres enum only
+// ever grows by ADD VALUE, so its own order differs — nothing sorts on it.
+// EGYPTIAN is the Cairene / general Egyptian dialect.
 export const DialectValues = [
   "EGYPTIAN",
-  "LEVANTINE",
+  "SAIDI",
+  "ALEXANDRIAN",
+  "CANAL",
+  "FELLAHI",
+  "BEDOUIN",
+  "NUBIAN",
   "KHALEEJI",
+  "LEVANTINE",
+  "IRAQI",
+  "MAGHREBI",
+  "SUDANESE",
   "MSA",
   "OTHER",
 ] as const;
 export type Dialect = (typeof DialectValues)[number];
+
+/** Egyptian dialects, Cairene first — the pickers' first group. */
+export const EGYPTIAN_DIALECTS = [
+  "EGYPTIAN",
+  "SAIDI",
+  "ALEXANDRIAN",
+  "CANAL",
+  "FELLAHI",
+  "BEDOUIN",
+  "NUBIAN",
+] as const satisfies readonly Dialect[];
+
+/** Other Arabic dialects, MSA last — the pickers' second group. */
+export const ARABIC_DIALECTS = [
+  "KHALEEJI",
+  "LEVANTINE",
+  "IRAQI",
+  "MAGHREBI",
+  "SUDANESE",
+  "MSA",
+] as const satisfies readonly Dialect[];
+
+/** Outside both groups; every picker lists it last. */
+export const DIALECT_OTHER = "OTHER" as const satisfies Dialect;
+
+export const DialectGroupIds = {
+  Egyptian: "EGYPTIAN",
+  Arabic: "ARABIC",
+} as const satisfies Record<string, string>;
+export type DialectGroupId =
+  (typeof DialectGroupIds)[keyof typeof DialectGroupIds];
+
+/** The grouped picker (decision 12). Clients label the group ids. */
+export const DIALECT_GROUPS: readonly {
+  readonly id: DialectGroupId;
+  readonly dialects: readonly Dialect[];
+}[] = [
+  { id: DialectGroupIds.Egyptian, dialects: EGYPTIAN_DIALECTS },
+  { id: DialectGroupIds.Arabic, dialects: ARABIC_DIALECTS },
+];
+
+/** Every dialect once, in picker order: the two groups, then OTHER. */
+export const DIALECT_PICKER_ORDER: readonly Dialect[] = [
+  ...EGYPTIAN_DIALECTS,
+  ...ARABIC_DIALECTS,
+  DIALECT_OTHER,
+];
 
 export const ProjectTypeValues = [
   "FILM",
@@ -371,6 +431,11 @@ export const NotificationTypeValues = [
   "CONTENT_HIDDEN", // params: subjectType (ReportSubjectType), subjectTitle?
   "CONTENT_RESTORED", // params: subjectType (ReportSubjectType), subjectTitle?
   "REPORT_RESOLVED", // to the reporter; no params (never names the subject)
+  // ON-SET 2 (T-05): roles went live for a saved search. params: count, search.
+  "SAVED_SEARCH_MATCH",
+  // ON-SET 2 (R-18/R-19): the producer's client sent picks through a client
+  // link. params: role, count (favourites).
+  "CLIENT_PICKS_RECEIVED",
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -404,6 +469,8 @@ export const NotificationTypes = {
   ContentHidden: "CONTENT_HIDDEN",
   ContentRestored: "CONTENT_RESTORED",
   ReportResolved: "REPORT_RESOLVED",
+  SavedSearchMatch: "SAVED_SEARCH_MATCH",
+  ClientPicksReceived: "CLIENT_PICKS_RECEIVED",
 } as const satisfies Record<string, NotificationType>;
 
 // --- ON-SET Phase 8: notification priority -----------------------------------
@@ -487,6 +554,10 @@ export const NotificationSubjectTypeValues = [
   "profile",
   "message",
   "report",
+  // ON-SET 2 (T-05) — a saved search's new-roles alert.
+  "saved_search",
+  // ON-SET 2 (R-18) — a client link's picks (deep-links to the link detail).
+  "client_link",
 ] as const;
 export type NotificationSubjectType =
   (typeof NotificationSubjectTypeValues)[number];
@@ -503,6 +574,8 @@ export const NotificationSubjectTypes = {
   Profile: "profile",
   Message: "message",
   Report: "report",
+  SavedSearch: "saved_search",
+  ClientLink: "client_link",
 } as const satisfies Record<string, NotificationSubjectType>;
 
 // --- Sprint 6: Messaging module ----------------------------------------------

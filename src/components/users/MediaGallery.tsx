@@ -2,6 +2,7 @@
 
 import { Card, Image, Space, Tag, Typography } from 'antd';
 
+import { dialectLabel } from '@/lib/labels';
 import type { MediaAssetView } from '@/shared';
 
 // A neutral tile so a dead link reads as "missing", not a broken-image glyph.
@@ -27,7 +28,7 @@ function AssetBadges({ asset }: { asset: MediaAssetView }) {
   return (
     <Space size={4} wrap>
       {asset.shotType && <Tag>{asset.shotType}</Tag>}
-      {asset.dialect && <Tag color="blue">{asset.dialect}</Tag>}
+      {asset.dialect && <Tag color="blue">{dialectLabel(asset.dialect)}</Tag>}
       {asset.isPrimary && <Tag color="success">primary</Tag>}
       {asset.isShowreel && <Tag color="purple">showreel</Tag>}
       {formatDuration(asset.durationMs) && (

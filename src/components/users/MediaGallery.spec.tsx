@@ -89,7 +89,7 @@ describe('<MediaGallery>', () => {
     );
 
     expect(container.querySelector('audio')).not.toBeNull();
-    expect(screen.getByText('EGYPTIAN')).toBeInTheDocument();
+    expect(screen.getByText('Egyptian (Cairene)')).toBeInTheDocument();
     expect(screen.getByText('Voice samples (1)')).toBeInTheDocument();
   });
 });
