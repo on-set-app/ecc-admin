@@ -189,7 +189,8 @@ function SearchResults({ taxonomy, query }: { taxonomy: SkillTaxonomyView; query
   return (
     <section className={styles.detail} aria-labelledby="skill-search-title">
       <h2 id="skill-search-title" className={styles.searchTitle}>
-        {results.length} skill{results.length === 1 ? '' : 's'} match “{query.trim()}”
+        {results.length === 1 ? '1 skill matches' : `${results.length} skills match`} “
+        {query.trim()}”
       </h2>
       <div className={styles.section}>
         <SkillTable

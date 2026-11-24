@@ -64,7 +64,10 @@ export function SkillTable({ rows, section, showWhere = false, emptyText }: Skil
   const confirmDelete = (skill: SkillItemView) =>
     modal.confirm({
       title: `Delete “${skill.label.en}”?`,
-      content: 'No profile or role uses it, so nothing else changes. This cannot be undone.',
+      content:
+        usageState === 'ready'
+          ? 'No profile or role uses it, so nothing else changes. This cannot be undone.'
+          : 'If a profile or role still uses it, the server refuses and nothing changes. This cannot be undone.',
       okText: 'Delete',
       okButtonProps: { danger: true },
       onOk: () =>

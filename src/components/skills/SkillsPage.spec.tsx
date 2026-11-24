@@ -168,7 +168,7 @@ describe('<SkillsPage>', () => {
     await user.type(await screen.findByRole('textbox', { name: 'Find a skill' }), 'dubbing');
 
     expect(
-      await screen.findByRole('heading', { level: 2, name: '1 skill match “dubbing”' }),
+      await screen.findByRole('heading', { level: 2, name: '1 skill matches “dubbing”' }),
     ).toBeInTheDocument();
     const row = screen.getByText('Dubbing').closest('tr')!;
     expect(within(row).getByText('Archived')).toBeInTheDocument();
