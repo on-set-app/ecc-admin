@@ -4,6 +4,7 @@ import { ErrorCodes } from '@/shared';
 import {
   normalizeSkillLabel,
   SKILL_GROUP_ICON_OPTIONS,
+  type LocalizedLabelView,
   type SkillGroupView,
   type SkillItemView,
   type SkillSectionView,
@@ -46,6 +47,23 @@ export function sectionHeading(section: Pick<SkillSectionView, 'title'>): string
   return section.title?.en ?? UNTITLED_SECTION;
 }
 
+/** Same folding the backend applies to labels: trimmed, inner whitespace collapsed. */
+export function cleanLabel(label: LocalizedLabelView): LocalizedLabelView {
+  const clean = (text: string) => text.trim().replace(/\s+/g, ' ');
+  return { ar: clean(label.ar), en: clean(label.en) };
+}
+
+export function findSection(
+  taxonomy: SkillTaxonomyView,
+  sectionId: string,
+): { group: SkillGroupView; section: SkillSectionView } | undefined {
+  for (const group of taxonomy.groups) {
+    const section = group.sections.find((candidate) => candidate.id === sectionId);
+    if (section) return { group, section };
+  }
+  return undefined;
+}
+
 /** `ids` with `id` moved one step up (-1) or down (+1); null at either end. */
 export function moveId(ids: readonly string[], id: string, delta: -1 | 1): string[] | null {
   const from = ids.indexOf(id);
@@ -55,6 +73,27 @@ export function moveId(ids: readonly string[], id: string, delta: -1 | 1): strin
   next.splice(from, 1);
   next.splice(to, 0, id);
   return next;
+}
+
+/** The first id in `after` that `before` did not have (what a create added). */
+export function addedId(
+  before: readonly { id: string }[],
+  after: readonly { id: string }[],
+): string | undefined {
+  const known = new Set(before.map((node) => node.id));
+  return after.find((node) => !known.has(node.id))?.id;
+}
+
+/**
+ * The fields of `next` that differ from `current`, so a PATCH (and its audit
+ * entry) carries only what the admin actually changed.
+ */
+export function changedFields<T extends object>(current: T, next: T): Partial<T> {
+  const changed: Partial<T> = {};
+  for (const key of Object.keys(next) as (keyof T)[]) {
+    if (JSON.stringify(next[key]) !== JSON.stringify(current[key])) changed[key] = next[key];
+  }
+  return changed;
 }
 
 export function usageOf(usage: SkillUsageResponse | undefined, skillId: string): SkillUsageCounts {

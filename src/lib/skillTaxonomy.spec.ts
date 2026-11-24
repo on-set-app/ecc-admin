@@ -4,7 +4,11 @@ import { ApiError } from '@/lib/api';
 import type { SkillTaxonomyView } from '@/shared/taxonomy/skill-taxonomy';
 
 import {
+  addedId,
+  changedFields,
+  cleanLabel,
   findDuplicateSkill,
+  findSection,
   levelsClearedByScaleChange,
   moveId,
   searchSkills,
@@ -74,6 +78,29 @@ describe('moveId', () => {
   });
 });
 
+describe('addedId', () => {
+  it('finds the node a create added', () => {
+    expect(addedId([{ id: 'a' }], [{ id: 'a' }, { id: 'b' }])).toBe('b');
+    expect(addedId([{ id: 'a' }], [{ id: 'a' }])).toBeUndefined();
+  });
+});
+
+describe('changedFields', () => {
+  it('keeps only fields whose value changed, comparing nested labels by value', () => {
+    const current = { name: label('رياضة', 'Sport'), icon: 'star', audience: 'ALL' };
+    expect(changedFields(current, { ...current, name: label('رياضة', 'Sport') })).toEqual({});
+    expect(
+      changedFields(current, { ...current, name: label('رياضة', 'Sports'), icon: 'car' }),
+    ).toEqual({ name: label('رياضة', 'Sports'), icon: 'car' });
+  });
+
+  it('treats null and a value as different', () => {
+    expect(changedFields({ title: null }, { title: label('أ', 'A') })).toEqual({
+      title: label('أ', 'A'),
+    });
+  });
+});
+
 describe('usage', () => {
   const usage = { bySkillId: { k1: { talents: 1, roles: 2, leveledPicks: 4 } } };
 
@@ -130,6 +157,18 @@ describe('searchSkills', () => {
 describe('totals and headings', () => {
   it('counts groups, skills and archived skills', () => {
     expect(taxonomyTotals(TAXONOMY)).toEqual({ groups: 2, skills: 3, archived: 1 });
+  });
+
+  it('cleans labels the way the backend folds them', () => {
+    expect(cleanLabel({ ar: '  كرة   قدم ', en: ' Foot  ball ' })).toEqual({
+      ar: 'كرة قدم',
+      en: 'Foot ball',
+    });
+  });
+
+  it('finds a section with its group', () => {
+    expect(findSection(TAXONOMY, 's2')?.group.id).toBe('g2');
+    expect(findSection(TAXONOMY, 'nope')).toBeUndefined();
   });
 
   it('names an untitled section', () => {

@@ -13,6 +13,7 @@ export const ROUTES = {
   TEAM: '/team',
   USERS: '/users',
   AUDIT: '/audit',
+  SKILLS: '/skills',
 } as const satisfies Record<string, string>;
 
 export const projectPath = (id: string): string => `${ROUTES.PROJECTS}/${encodeURIComponent(id)}`;
