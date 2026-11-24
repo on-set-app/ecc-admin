@@ -6,6 +6,7 @@ import {
   FileSearchOutlined,
   FlagOutlined,
   IdcardOutlined,
+  TagsOutlined,
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -16,7 +17,8 @@ import { ROUTES } from '@/lib/routes';
 import { AdminQueueKeys, type AdminQueueKey } from '@/shared';
 
 // Sidebar = the back-office surface in the order an operator works it:
-// decide (Operate), understand (Insight), look things up (Records).
+// decide (Operate), understand (Insight), look things up (Records), and
+// shape what the app offers (Configure).
 
 export interface NavItem {
   href: string;
@@ -64,6 +66,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: ROUTES.USERS, label: 'Users', icon: <UserOutlined /> },
       { href: ROUTES.AUDIT, label: 'Audit trail', icon: <AuditOutlined /> },
     ],
+  },
+  {
+    label: 'Configure',
+    items: [{ href: ROUTES.SKILLS, label: 'Skills', icon: <TagsOutlined /> }],
   },
 ];
 
