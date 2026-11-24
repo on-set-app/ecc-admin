@@ -1,10 +1,11 @@
 'use client';
 
-import { AUDIENCE_LABELS, groupSkillCount, moveId } from '@/lib/skillTaxonomy';
+import { AUDIENCE_LABELS, groupSkillCount, movedMessage, moveId } from '@/lib/skillTaxonomy';
 import type { SkillGroupView } from '@/shared/taxonomy/skill-taxonomy';
 
 import { Ar, ReorderButtons } from './Controls';
 import styles from './Skills.module.css';
+import { useSkills } from './SkillsContext';
 import { useTaxonomyAction } from './useTaxonomyAction';
 
 interface GroupRailProps {
@@ -16,15 +17,19 @@ interface GroupRailProps {
 
 /** The groups in display order: pick one to edit, or move it. */
 export function GroupRail({ groups, selectedId, onSelect }: GroupRailProps) {
+  const { announce } = useSkills();
   const { run, pending } = useTaxonomyAction();
 
-  const move = (groupId: string, delta: -1 | 1) => {
+  const move = async (group: SkillGroupView, delta: -1 | 1) => {
     const ids = moveId(
       groups.map((g) => g.id),
-      groupId,
+      group.id,
       delta,
     );
-    if (ids) void run({ kind: 'reorderGroups', ids });
+    if (!ids) return;
+    if (await run({ kind: 'reorderGroups', ids })) {
+      announce(movedMessage(group.name.en, ids, group.id));
+    }
   };
 
   return (
@@ -58,8 +63,8 @@ export function GroupRail({ groups, selectedId, onSelect }: GroupRailProps) {
                 label={group.name.en}
                 index={index}
                 count={groups.length}
-                disabled={pending}
-                onMove={(delta) => move(group.id, delta)}
+                busy={pending}
+                onMove={(delta) => move(group, delta)}
               />
             </li>
           );

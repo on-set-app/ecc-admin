@@ -37,7 +37,29 @@ const LEDE =
 export function SkillsPage() {
   const tree = useSkillTaxonomyQuery();
 
-  if (tree.isPending) {
+  // react-query v5 keeps `data` when a background refetch fails (focus, or
+  // the reload after a stale reorder) while `isError` turns true. Only a
+  // load with nothing to show blocks the page; otherwise the workspace, an
+  // open form and its unsaved input stay, under a warning.
+  if (tree.data === undefined) {
+    if (tree.isError) {
+      return (
+        <div className={styles.page}>
+          <PageHeader slate="Configure" title="Skills" lede={LEDE} />
+          <Alert
+            type="error"
+            showIcon
+            title="Could not load the skills taxonomy"
+            description={errorText(tree.error)}
+            action={
+              <Button onClick={() => tree.refetch()} loading={tree.isFetching}>
+                Retry
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
     return (
       <div className={styles.page}>
         <PageHeader slate="Configure" title="Skills" lede={LEDE} />
@@ -51,35 +73,33 @@ export function SkillsPage() {
     );
   }
 
-  if (tree.isError) {
-    return (
-      <div className={styles.page}>
-        <PageHeader slate="Configure" title="Skills" lede={LEDE} />
-        <Alert
-          type="error"
-          showIcon
-          title="Could not load the skills taxonomy"
-          description={errorText(tree.error)}
-          action={
-            <Button onClick={() => tree.refetch()} loading={tree.isFetching}>
-              Retry
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
-
-  return <SkillsWorkspace taxonomy={tree.data} />;
+  return (
+    <SkillsWorkspace
+      taxonomy={tree.data}
+      refreshError={tree.isError ? tree.error : null}
+      refreshing={tree.isFetching}
+      onRefresh={() => void tree.refetch()}
+    />
+  );
 }
 
-function SkillsWorkspace({ taxonomy }: { taxonomy: SkillTaxonomyView }) {
+interface SkillsWorkspaceProps {
+  taxonomy: SkillTaxonomyView;
+  /** The last background reload failed; `taxonomy` is the last good copy. */
+  refreshError: unknown;
+  refreshing: boolean;
+  onRefresh: () => void;
+}
+
+function SkillsWorkspace({ taxonomy, refreshError, refreshing, onRefresh }: SkillsWorkspaceProps) {
   const usage = useSkillUsageQuery();
   const { groupId, query, write } = useSkillsUrlState();
   const [search, setSearch] = useState(query);
   const [editor, setEditor] = useState<SkillsEditor | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
-  const usageState: UsageState = usage.isPending ? 'loading' : usage.isError ? 'error' : 'ready';
+  // Last known counts beat none: a failed refresh keeps them (and Delete's state).
+  const usageState: UsageState = usage.data ? 'ready' : usage.isError ? 'error' : 'loading';
   const searching = search.trim().length > 0;
   const group = taxonomy.groups.find((g) => g.id === groupId) ?? taxonomy.groups[0];
   const totals = taxonomyTotals(taxonomy);
@@ -98,13 +118,24 @@ function SkillsWorkspace({ taxonomy }: { taxonomy: SkillTaxonomyView }) {
   };
 
   const context = useMemo<SkillsContextValue>(
-    () => ({ taxonomy, usage: usage.data, usageState, openEditor: setEditor, showGroup }),
+    () => ({
+      taxonomy,
+      usage: usage.data,
+      usageState,
+      openEditor: setEditor,
+      showGroup,
+      announce: setAnnouncement,
+    }),
     [taxonomy, usage.data, usageState, showGroup],
   );
   const closeEditor = () => setEditor(null);
 
   return (
     <SkillsProvider value={context}>
+      {/* Reorder results for screen readers ("Swimming moved to position 3 of 8"). */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only" data-testid="skills-live">
+        {announcement}
+      </div>
       <div className={styles.page}>
         <PageHeader
           slate={`Configure · revision ${taxonomy.revision}`}
@@ -137,12 +168,30 @@ function SkillsWorkspace({ taxonomy }: { taxonomy: SkillTaxonomyView }) {
           </span>
         </div>
 
-        {usageState === 'error' && (
+        {refreshError !== null && (
           <Alert
             type="warning"
             showIcon
-            title="Usage counts are unavailable"
-            description="Delete stays enabled; the server still refuses to delete a skill that is in use."
+            title="Could not refresh the skills taxonomy"
+            description={`${errorText(refreshError)} Showing the last loaded version; saving still goes to the server, which checks it.`}
+            action={
+              <Button size="small" onClick={onRefresh} loading={refreshing}>
+                Retry
+              </Button>
+            }
+          />
+        )}
+
+        {usage.isError && (
+          <Alert
+            type="warning"
+            showIcon
+            title={usage.data ? 'Usage counts may be out of date' : 'Usage counts are unavailable'}
+            description={
+              usage.data
+                ? 'Showing the last counts loaded. The server still refuses to delete a skill that is in use.'
+                : 'Delete stays enabled; the server still refuses to delete a skill that is in use.'
+            }
             action={
               <Button size="small" onClick={() => usage.refetch()} loading={usage.isFetching}>
                 Retry

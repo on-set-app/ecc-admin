@@ -335,6 +335,17 @@
   border-right: 1px solid var(--border);
 }
 
+/* aria-disabled arrows: look inert, keep focus. The doubled class out-ranks
+   antd's text-button hover (.ant-btn-variant-text:not(:disabled)…:hover). */
+.reorder .reorderButton.reorderButton[data-inert='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.reorder .reorderButton.reorderButton[data-inert='true']:hover {
+  background: transparent;
+}
+
 .iconAction {
   display: inline-flex;
 }

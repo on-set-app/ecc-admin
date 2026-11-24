@@ -14,6 +14,7 @@ import { SkeletonBar } from '@/components/metrics/States';
 import {
   isInUse,
   isSkillArchived,
+  movedMessage,
   moveId,
   usageOf,
   usageText,
@@ -37,18 +38,21 @@ interface SkillTableProps {
 }
 
 export function SkillTable({ rows, section, showWhere = false, emptyText }: SkillTableProps) {
-  const { usage, usageState, openEditor, showGroup } = useSkills();
+  const { usage, usageState, openEditor, showGroup, announce } = useSkills();
   const { run, pending } = useTaxonomyAction();
   const { modal } = App.useApp();
 
-  const move = (skill: SkillItemView, delta: -1 | 1) => {
+  const move = async (skill: SkillItemView, delta: -1 | 1) => {
     if (!section) return;
     const ids = moveId(
       section.skills.map((s) => s.id),
       skill.id,
       delta,
     );
-    if (ids) void run({ kind: 'reorderSkills', sectionId: section.id, ids });
+    if (!ids) return;
+    if (await run({ kind: 'reorderSkills', sectionId: section.id, ids })) {
+      announce(movedMessage(skill.label.en, ids, skill.id));
+    }
   };
 
   const setArchived = (skill: SkillItemView, archived: boolean) =>
@@ -121,7 +125,7 @@ export function SkillTable({ rows, section, showWhere = false, emptyText }: Skil
                 label={skill.label.en}
                 index={index}
                 count={rows.length}
-                disabled={pending}
+                busy={pending}
                 onMove={(delta) => move(skill, delta)}
               />
             )}

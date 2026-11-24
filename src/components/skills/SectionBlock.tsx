@@ -3,7 +3,13 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { App, Button } from 'antd';
 
-import { LEVEL_SCALE_LABELS, levelLadder, moveId, sectionHeading } from '@/lib/skillTaxonomy';
+import {
+  LEVEL_SCALE_LABELS,
+  levelLadder,
+  movedMessage,
+  moveId,
+  sectionHeading,
+} from '@/lib/skillTaxonomy';
 import type { SkillGroupView, SkillSectionView } from '@/shared/taxonomy/skill-taxonomy';
 
 import { Ar, IconAction, ReorderButtons } from './Controls';
@@ -20,7 +26,7 @@ interface SectionBlockProps {
 
 /** One section of a group: its heading, level scale and skills. */
 export function SectionBlock({ group, section, index }: SectionBlockProps) {
-  const { openEditor } = useSkills();
+  const { openEditor, announce } = useSkills();
   const { run, pending } = useTaxonomyAction();
   const { modal } = App.useApp();
 
@@ -29,13 +35,16 @@ export function SectionBlock({ group, section, index }: SectionBlockProps) {
   const empty = section.skills.length === 0;
   const count = section.skills.length;
 
-  const move = (delta: -1 | 1) => {
+  const move = async (delta: -1 | 1) => {
     const ids = moveId(
       group.sections.map((s) => s.id),
       section.id,
       delta,
     );
-    if (ids) void run({ kind: 'reorderSections', groupId: group.id, ids });
+    if (!ids) return;
+    if (await run({ kind: 'reorderSections', groupId: group.id, ids })) {
+      announce(movedMessage(`Section ${heading}`, ids, section.id));
+    }
   };
 
   const confirmDelete = () =>
@@ -68,7 +77,7 @@ export function SectionBlock({ group, section, index }: SectionBlockProps) {
             label={`section ${heading}`}
             index={index}
             count={group.sections.length}
-            disabled={pending}
+            busy={pending}
             onMove={move}
           />
           <IconAction

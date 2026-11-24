@@ -25,6 +25,8 @@ export interface SkillsContextValue {
   openEditor: (editor: SkillsEditor) => void;
   /** Show a group in the detail pane (and leave search). */
   showGroup: (groupId: string) => void;
+  /** Say something to screen readers through the page's polite live region. */
+  announce: (message: string) => void;
 }
 
 const SkillsContext = createContext<SkillsContextValue | null>(null);

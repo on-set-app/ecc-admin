@@ -11,6 +11,7 @@ import {
   findSection,
   levelsClearedByScaleChange,
   moveId,
+  movedMessage,
   searchSkills,
   sectionHeading,
   sectionLeveledPicks,
@@ -75,6 +76,14 @@ describe('moveId', () => {
     expect(moveId(['a', 'b'], 'a', -1)).toBeNull();
     expect(moveId(['a', 'b'], 'b', 1)).toBeNull();
     expect(moveId(['a'], 'zz', 1)).toBeNull();
+  });
+});
+
+describe('movedMessage', () => {
+  it('states the new 1-based position', () => {
+    expect(movedMessage('Swimming', ['a', 'k', 'b'], 'k')).toBe(
+      'Swimming moved to position 2 of 3',
+    );
   });
 });
 

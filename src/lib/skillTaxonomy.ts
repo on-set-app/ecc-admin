@@ -75,6 +75,11 @@ export function moveId(ids: readonly string[], id: string, delta: -1 | 1): strin
   return next;
 }
 
+/** Live-region text after a move: "Swimming moved to position 3 of 8". */
+export function movedMessage(label: string, ids: readonly string[], id: string): string {
+  return `${label} moved to position ${ids.indexOf(id) + 1} of ${ids.length}`;
+}
+
 /** The first id in `after` that `before` did not have (what a create added). */
 export function addedId(
   before: readonly { id: string }[],
