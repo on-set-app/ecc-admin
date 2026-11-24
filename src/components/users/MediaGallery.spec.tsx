@@ -16,7 +16,6 @@ function asset(overrides: Partial<MediaAssetView> = {}): MediaAssetView {
     mimeType: 'image/jpeg',
     isPrimary: false,
     isShowreel: false,
-    dialect: null,
     shotType: null,
     capturedAt: null,
     createdAt: '2026-08-01T10:00:00.000Z',
@@ -73,23 +72,10 @@ describe('<MediaGallery>', () => {
     expect(screen.getByText('0:04')).toBeInTheDocument();
   });
 
-  it('renders voice samples with their dialect', () => {
-    const { container } = render(
-      <MediaGallery
-        assets={[
-          asset({
-            id: 'a1',
-            kind: 'AUDIO',
-            url: 'http://localhost:3000/dev-uploads/talent/t1/voice.m4a',
-            mimeType: 'audio/mp4',
-            dialect: 'EGYPTIAN',
-          }),
-        ]}
-      />,
-    );
+  it('has no voice sample section (retired in production round 3)', () => {
+    const { container } = render(<MediaGallery assets={[asset()]} />);
 
-    expect(container.querySelector('audio')).not.toBeNull();
-    expect(screen.getByText('Egyptian (Cairene)')).toBeInTheDocument();
-    expect(screen.getByText('Voice samples (1)')).toBeInTheDocument();
+    expect(container.querySelector('audio')).toBeNull();
+    expect(screen.queryByText(/Voice samples/)).toBeNull();
   });
 });

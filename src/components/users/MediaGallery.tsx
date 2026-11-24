@@ -2,7 +2,6 @@
 
 import { Card, Image, Space, Tag, Typography } from 'antd';
 
-import { dialectLabel } from '@/lib/labels';
 import type { MediaAssetView } from '@/shared';
 
 // A neutral tile so a dead link reads as "missing", not a broken-image glyph.
@@ -28,7 +27,6 @@ function AssetBadges({ asset }: { asset: MediaAssetView }) {
   return (
     <Space size={4} wrap>
       {asset.shotType && <Tag>{asset.shotType}</Tag>}
-      {asset.dialect && <Tag color="blue">{dialectLabel(asset.dialect)}</Tag>}
       {asset.isPrimary && <Tag color="success">primary</Tag>}
       {asset.isShowreel && <Tag color="purple">showreel</Tag>}
       {formatDuration(asset.durationMs) && (
@@ -52,7 +50,6 @@ interface MediaGalleryProps {
 export function MediaGallery({ assets }: MediaGalleryProps) {
   const photos = assets.filter((a) => a.kind === 'IMAGE');
   const videos = assets.filter((a) => a.kind === 'VIDEO');
-  const audio = assets.filter((a) => a.kind === 'AUDIO');
 
   if (assets.length === 0) {
     return (
@@ -105,20 +102,6 @@ export function MediaGallery({ assets }: MediaGalleryProps) {
                     width={VIDEO_WIDTH}
                     style={{ borderRadius: 6, background: '#000' }}
                   />
-                  <AssetBadges asset={a} />
-                </Space>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {audio.length > 0 && (
-          <div>
-            <Typography.Text strong>Voice samples ({audio.length})</Typography.Text>
-            <div className="mt-2 flex flex-col gap-2">
-              {audio.map((a) => (
-                <Space key={a.id} size="small" wrap>
-                  <audio src={a.url} controls preload="none" />
                   <AssetBadges asset={a} />
                 </Space>
               ))}
