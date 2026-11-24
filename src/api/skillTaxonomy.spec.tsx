@@ -1,19 +1,21 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api';
+import { createQueryClient } from '@/lib/queryClient';
 import { setSession } from '@/stores/session';
 import type { SkillTaxonomyView } from '@/shared/taxonomy/skill-taxonomy';
 
 import {
-  affectsUsage,
   isStaleTaxonomyError,
   newerTaxonomy,
   requestTaxonomyChange,
   SKILL_TAXONOMY_QUERY_KEYS,
   useSkillTaxonomyMutation,
+  useSkillTaxonomyQuery,
+  useSkillUsageQuery,
   type TaxonomyChange,
 } from './skillTaxonomy';
 
@@ -120,24 +122,6 @@ describe('requestTaxonomyChange', () => {
   });
 });
 
-describe('affectsUsage', () => {
-  it('is true only for a level change or a move', () => {
-    expect(affectsUsage({ kind: 'updateSection', sectionId: 's', input: { levels: 'PRO' } })).toBe(
-      true,
-    );
-    expect(affectsUsage({ kind: 'updateSection', sectionId: 's', input: { title: null } })).toBe(
-      false,
-    );
-    expect(affectsUsage({ kind: 'updateSkill', skillId: 'k', input: { sectionId: 's2' } })).toBe(
-      true,
-    );
-    expect(affectsUsage({ kind: 'updateSkill', skillId: 'k', input: { archived: true } })).toBe(
-      false,
-    );
-    expect(affectsUsage({ kind: 'reorderGroups', ids: ['a'] })).toBe(false);
-  });
-});
-
 describe('isStaleTaxonomyError', () => {
   it('flags a stale reorder and a vanished node, nothing else', () => {
     const err = (status: number, code: string) => new ApiError(status, code, 'x');
@@ -156,7 +140,7 @@ describe('newerTaxonomy', () => {
   });
 });
 
-describe('useSkillTaxonomyMutation', () => {
+describe('taxonomy hooks', () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
@@ -165,43 +149,51 @@ describe('useSkillTaxonomyMutation', () => {
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    focusManager.setFocused(undefined);
+  });
 
-  function setup() {
+  function wrapperFor(client: QueryClient) {
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    };
+  }
+
+  function setupMutation() {
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     client.setQueryData(SKILL_TAXONOMY_QUERY_KEYS.tree, taxonomy(4));
     client.setQueryData(SKILL_TAXONOMY_QUERY_KEYS.usage, { bySkillId: {} });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-    const hook = renderHook(() => useSkillTaxonomyMutation(), { wrapper });
+    const hook = renderHook(() => useSkillTaxonomyMutation(), { wrapper: wrapperFor(client) });
     return { client, hook };
   }
 
-  it('replaces the cached tree with the response and refreshes usage after a move', async () => {
-    const { client, hook } = setup();
+  /** The page's pair: the tree read and the writes, on the app's query defaults. */
+  async function setupTreeAndMutation() {
+    const client = createQueryClient();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, taxonomy(4)));
+    const hook = renderHook(
+      () => ({ tree: useSkillTaxonomyQuery(), write: useSkillTaxonomyMutation() }),
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => expect(hook.result.current.tree.data?.revision).toBe(4));
+    return { client, hook };
+  }
+
+  it('replaces the cached tree with the response and refreshes usage after any write', async () => {
+    const { client, hook } = setupMutation();
     fetchMock.mockResolvedValueOnce(jsonResponse(200, taxonomy(5)));
 
-    await act(() =>
-      hook.result.current.mutateAsync({
-        kind: 'updateSkill',
-        skillId: 'k1',
-        input: { sectionId: 's2' },
-      }),
-    );
+    await act(() => hook.result.current.mutateAsync({ kind: 'reorderGroups', ids: ['b', 'a'] }));
 
     expect(client.getQueryData(SKILL_TAXONOMY_QUERY_KEYS.tree)).toEqual(taxonomy(5));
     expect(client.getQueryState(SKILL_TAXONOMY_QUERY_KEYS.usage)?.isInvalidated).toBe(true);
   });
 
-  it('marks the tree stale when the server says the order was stale', async () => {
-    const { client, hook } = setup();
+  it('on a stale order marks the tree stale, and still refreshes usage', async () => {
+    const { client, hook } = setupMutation();
     fetchMock.mockResolvedValueOnce(
-      jsonResponse(409, {
-        code: 'SKILL_TAXONOMY_STALE_ORDER',
-        status: 409,
-        title: 'Order is stale',
-      }),
+      jsonResponse(409, { code: 'SKILL_TAXONOMY_STALE_ORDER', status: 409, title: 'Stale' }),
     );
 
     await act(() =>
@@ -213,6 +205,54 @@ describe('useSkillTaxonomyMutation', () => {
     await waitFor(() =>
       expect(client.getQueryState(SKILL_TAXONOMY_QUERY_KEYS.tree)?.isInvalidated).toBe(true),
     );
-    expect(client.getQueryState(SKILL_TAXONOMY_QUERY_KEYS.usage)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(SKILL_TAXONOMY_QUERY_KEYS.usage)?.isInvalidated).toBe(true);
+  });
+
+  it('keeps the newer tree when a later read answers with an older revision', async () => {
+    const { client, hook } = await setupTreeAndMutation();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, taxonomy(5)));
+    await act(() =>
+      hook.result.current.write.mutateAsync({ kind: 'reorderGroups', ids: ['b', 'a'] }),
+    );
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, taxonomy(4)));
+    await act(() => client.refetchQueries({ queryKey: SKILL_TAXONOMY_QUERY_KEYS.tree }));
+
+    expect(hook.result.current.tree.data?.revision).toBe(5);
+  });
+
+  it('drops a tree read already in flight when a write starts', async () => {
+    const { client, hook } = await setupTreeAndMutation();
+    const treeState = () => client.getQueryState(SKILL_TAXONOMY_QUERY_KEYS.tree);
+    let answerSlowRead: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>((resolve) => (answerSlowRead = resolve)),
+    );
+    act(() => void client.refetchQueries({ queryKey: SKILL_TAXONOMY_QUERY_KEYS.tree }));
+    await waitFor(() => expect(treeState()?.fetchStatus).toBe('fetching'));
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, taxonomy(5)));
+    await act(() =>
+      hook.result.current.write.mutateAsync({ kind: 'reorderGroups', ids: ['b', 'a'] }),
+    );
+    expect(treeState()?.fetchStatus).toBe('idle');
+
+    await act(async () => answerSlowRead(jsonResponse(200, taxonomy(4))));
+    expect(treeState()?.data).toEqual(taxonomy(5));
+  });
+
+  it('refreshes usage counts whenever the tab regains focus, even while fresh', async () => {
+    const client = createQueryClient();
+    fetchMock.mockImplementation(async () => jsonResponse(200, { bySkillId: {} }));
+    const hook = renderHook(() => useSkillUsageQuery(), { wrapper: wrapperFor(client) });
+    await waitFor(() => expect(hook.result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 });

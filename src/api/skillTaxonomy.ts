@@ -108,16 +108,6 @@ export function requestTaxonomyChange(change: TaxonomyChange): Promise<SkillTaxo
   return apiRequest<SkillTaxonomyView>(path, options);
 }
 
-/**
- * Changes that can alter the usage counts: a level-scale change or a move
- * into another section clears stored proficiency levels.
- */
-export function affectsUsage(change: TaxonomyChange): boolean {
-  if (change.kind === 'updateSection') return change.input.levels !== undefined;
-  if (change.kind === 'updateSkill') return change.input.sectionId !== undefined;
-  return false;
-}
-
 /** Our copy is behind the server: someone else changed the tree meanwhile. */
 export function isStaleTaxonomyError(error: unknown): boolean {
   return (
@@ -138,6 +128,11 @@ export function useSkillTaxonomyQuery() {
   return useQuery({
     queryKey: SKILL_TAXONOMY_QUERY_KEYS.tree,
     queryFn: () => apiRequest<SkillTaxonomyView>(SKILL_TAXONOMY_PATHS.root),
+    // Every write into this query (fetch results included) keeps the newer
+    // revision: a slow refetch that lands after a successful write must not
+    // roll the tree back, or the next reorder is sent against old ids.
+    structuralSharing: (current, incoming) =>
+      newerTaxonomy(current as SkillTaxonomyView | undefined, incoming as SkillTaxonomyView),
   });
 }
 
@@ -145,6 +140,10 @@ export function useSkillUsageQuery() {
   return useQuery({
     queryKey: SKILL_TAXONOMY_QUERY_KEYS.usage,
     queryFn: () => apiRequest<SkillUsageResponse>(SKILL_TAXONOMY_PATHS.usage),
+    // Counts decide whether Delete is enabled; others edit profiles and roles
+    // while this tab sits in the background. One aggregate read, so refresh
+    // on every return to the tab, not only once stale.
+    refetchOnWindowFocus: 'always',
   });
 }
 
@@ -152,18 +151,21 @@ export function useSkillTaxonomyMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: requestTaxonomyChange,
-    onSuccess: (taxonomy, change) => {
+    // A tree read still in flight predates this write; drop it rather than
+    // let it race the write's own (newer) response.
+    onMutate: () => queryClient.cancelQueries({ queryKey: SKILL_TAXONOMY_QUERY_KEYS.tree }),
+    onSuccess: (taxonomy) => {
       queryClient.setQueryData<SkillTaxonomyView>(SKILL_TAXONOMY_QUERY_KEYS.tree, (current) =>
         newerTaxonomy(current, taxonomy),
       );
-      if (affectsUsage(change)) {
-        return queryClient.invalidateQueries({ queryKey: SKILL_TAXONOMY_QUERY_KEYS.usage });
-      }
     },
     onError: (error) => {
       if (isStaleTaxonomyError(error)) {
         return queryClient.invalidateQueries({ queryKey: SKILL_TAXONOMY_QUERY_KEYS.tree });
       }
     },
+    // Any write, failed ones included (a 409 SKILL_IN_USE means our counts
+    // were stale), refreshes the usage counts.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: SKILL_TAXONOMY_QUERY_KEYS.usage }),
   });
 }
