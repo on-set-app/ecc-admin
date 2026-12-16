@@ -8,14 +8,30 @@ import type { AdminTalentBlockList, AdminTalentBlockRow } from '@/shared/dto/adm
 
 import { TalentBlocksPage } from './TalentBlocksPage';
 
-const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
-
-// The page reads its filters through useSearchParams; read them back from
-// the location so a test can open the page on a filtered URL.
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace, push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(window.location.search),
-}));
+// The page keeps its filters in the URL. Like Next's router, `replace`
+// changes the location and re-renders whoever reads the search params, so a
+// test sees what the next click really starts from.
+const { replace, subscribe } = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    replace: vi.fn((url: string) => {
+      window.history.replaceState(null, '', url);
+      listeners.forEach((listener) => listener());
+    }),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+});
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useRouter: () => ({ replace, push: vi.fn() }),
+    useSearchParams: () =>
+      new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
+  };
+});
 
 const API = 'http://localhost:3000/v1/admin/talent-blocks';
 
@@ -52,7 +68,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 const fetchMock = vi.fn<typeof fetch>();
-let answer: () => Response;
+let answer: () => Response | Promise<Response>;
 
 const reads = () => fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams);
 
@@ -77,7 +93,7 @@ vi.setConfig({ testTimeout: 20_000 });
 describe('<TalentBlocksPage>', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/talent-blocks');
-    replace.mockReset();
+    replace.mockClear();
     answer = () => json(list(ROWS));
     fetchMock
       .mockReset()
@@ -146,16 +162,24 @@ describe('<TalentBlocksPage>', () => {
     expect(replace).toHaveBeenCalledWith('/talent-blocks?reason=SCAM');
   });
 
-  it("narrows to one producer's or one talent's blocks from a row", async () => {
+  it("narrows to one producer's blocks from a row, then to one talent's among them", async () => {
     const user = userEvent.setup();
     renderPage();
-    const row = (await screen.findByText('Harassment or abuse')).closest('tr')!;
+    const harassment = async () => (await screen.findByText('Harassment or abuse')).closest('tr')!;
 
-    await user.click(within(row).getByRole('button', { name: 'Only blocks of Nile Films' }));
-    expect(replace).toHaveBeenLastCalledWith('/talent-blocks?producerId=pp-nile');
+    await user.click(
+      within(await harassment()).getByRole('button', { name: 'Only blocks of Nile Films' }),
+    );
+    expect(window.location.search).toBe('?producerId=pp-nile');
+    await waitFor(() => expect(reads().at(-1)?.get('producerId')).toBe('pp-nile'));
 
-    await user.click(within(row).getByRole('button', { name: 'Only blocks by Mona Adel' }));
-    expect(replace).toHaveBeenLastCalledWith('/talent-blocks?talentId=tp-mona');
+    // The second filter adds to the first: both people, back on page 1.
+    await user.click(
+      within(await harassment()).getByRole('button', { name: 'Only blocks by Mona Adel' }),
+    );
+    expect(window.location.search).toBe('?producerId=pp-nile&talentId=tp-mona');
+    await waitFor(() => expect(reads().at(-1)?.get('talentId')).toBe('tp-mona'));
+    expect(reads().at(-1)?.get('producerId')).toBe('pp-nile');
   });
 
   it('names an active producer filter and clears it', async () => {
@@ -181,6 +205,23 @@ describe('<TalentBlocksPage>', () => {
     await user.click(screen.getByTitle('2'));
 
     expect(replace).toHaveBeenCalledWith('/talent-blocks?page=2');
+    await waitFor(() => expect(reads().at(-1)?.get('page')).toBe('2'));
+  });
+
+  it('moves the pager to the asked page while that page loads', async () => {
+    answer = () => json(list(ROWS, 45));
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText('45 blocks')).toBeInTheDocument();
+
+    // Page 2 never answers: the table still shows page 1's rows meanwhile.
+    answer = () => new Promise<Response>(() => {});
+    await user.click(screen.getByTitle('2'));
+
+    await waitFor(() => expect(reads().at(-1)?.get('page')).toBe('2'));
+    expect(screen.getByText('Harassment or abuse')).toBeInTheDocument();
+    expect(screen.getByTitle('2')).toHaveClass('ant-pagination-item-active');
+    expect(screen.getByTitle('1')).not.toHaveClass('ant-pagination-item-active');
   });
 
   it('says so when nothing matches', async () => {

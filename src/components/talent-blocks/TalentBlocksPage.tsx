@@ -191,7 +191,9 @@ export function TalentBlocksPage() {
           tableLayout="auto"
           locale={{ emptyText: 'No blocks match these filters.' }}
           pagination={{
-            current: list.data?.page ?? filters.page ?? 1,
+            // The URL's page, not the response's: while a page loads, the
+            // previous page's response is still what list.data holds.
+            current: filters.page ?? 1,
             pageSize: list.data?.pageSize ?? ADMIN_TALENT_BLOCKS_PAGE_SIZE,
             total: list.data?.total ?? 0,
             showSizeChanger: false,
