@@ -47,6 +47,16 @@ function viewWith(revision: number, extra: ProjectTypeItemView[]): ProjectTypeTa
 /** Our cached copy: Documentary archived, Animation live; no Stage play yet. */
 const CACHED = viewWith(7, [DOCUMENTARY, ANIMATION]);
 
+/** An archived group holding an archived type: restoring the type alone keeps it unpickable. */
+const OLD: ProjectTypeGroupView = {
+  id: 'ptg_old',
+  slug: 'old',
+  name: { ar: 'قديم', en: 'Old formats' },
+  archived: true,
+  types: [item('pt_jingle', 'JINGLE', 'Jingle', true)],
+};
+const WITH_OLD: ProjectTypeTaxonomyView = { ...CACHED, groups: [...CACHED.groups, OLD] };
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -269,7 +279,46 @@ describe('<ProjectTypeFormModal>', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('says when the archived type holding the key sits in an archived group', async () => {
+    renderModal(undefined, WITH_OLD);
+    const { dialog } = await fillLabels('جينجل', 'Jingle');
+
+    expect(within(dialog).getByTestId('project-type-key-note')).toHaveTextContent(
+      'The archived type “Jingle” in the archived group Old formats holds the key JINGLE. ' +
+        'Saving will offer to restore both instead.',
+    );
+  });
+
   describe('a 409 duplicate', () => {
+    it('restores the type and then its archived group, so the app can offer it again', async () => {
+      serverList = () => json({ ...WITH_OLD, revision: 9 });
+      answerWrite = () => duplicateOf('pt_jingle');
+      const { onClose } = renderModal();
+      const { user, dialog } = await fillLabels('جينجل', 'Jingle');
+      await pick(user, 'Legacy value', 'Commercial (COMMERCIAL)');
+      await user.click(within(dialog).getByRole('button', { name: 'Add type' }));
+
+      expect(
+        await within(dialog).findByText(
+          '“Jingle” already exists in Old formats but is archived, and so is its group. ' +
+            'Restore both instead.',
+        ),
+      ).toBeInTheDocument();
+      answerWrite = () => json({ ...WITH_OLD, revision: 10 });
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Restore Jingle and Old formats' }),
+      );
+
+      await waitFor(() =>
+        expect(writes().slice(1)).toEqual([
+          { method: 'PATCH', url: '/types/pt_jingle', body: { archived: false } },
+          { method: 'PATCH', url: '/groups/ptg_old', body: { archived: false } },
+        ]),
+      );
+      expect(toastSuccess).toHaveBeenCalledWith('Restored “Jingle” and its group “Old formats”.');
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+    });
+
     it('reloads the list and offers to restore a type our copy did not have yet', async () => {
       serverList = () => json(viewWith(9, [DOCUMENTARY, ANIMATION, STAGE]));
       answerWrite = () => duplicateOf('pt_stage');

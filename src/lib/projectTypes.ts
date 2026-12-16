@@ -205,7 +205,11 @@ function duplicateText(error: ApiError, view: ProjectTypeTaxonomyView | undefine
   const type = duplicateType(error, view);
   if (type) {
     const where = `“${type.type.label.en}” already exists in ${type.group.name.en}`;
-    return type.type.archived ? `${where} but is archived. Restore it instead.` : `${where}.`;
+    if (!type.type.archived) return `${where}.`;
+    // An archived group keeps its types out of the app's picker: both need restoring.
+    return type.group.archived
+      ? `${where} but is archived, and so is its group. Restore both instead.`
+      : `${where} but is archived. Restore it instead.`;
   }
   const group = duplicateGroup(error, view);
   if (group) {

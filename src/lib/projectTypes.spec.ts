@@ -44,6 +44,13 @@ const ARCHIVED_GROUP: ProjectTypeGroupView = {
       archived: false,
       legacyType: 'COMMERCIAL',
     },
+    {
+      id: 'pt_jingle',
+      key: 'JINGLE',
+      label: { ar: 'جينجل', en: 'Jingle' },
+      archived: true,
+      legacyType: 'COMMERCIAL',
+    },
   ],
 };
 
@@ -201,6 +208,15 @@ describe('duplicates', () => {
     expect(archivedDuplicateType(error, VIEW)?.type.key).toBe('DOCUMENTARY');
     expect(projectTypeErrorText(error, VIEW)).toBe(
       '“Documentary” already exists in Project types but is archived. Restore it instead.',
+    );
+  });
+
+  it('says when the archived type sits in an archived group too', () => {
+    const error = apiError(ErrorCodes.PROJECT_TYPE_DUPLICATE, { existingTypeId: 'pt_jingle' });
+    expect(archivedDuplicateType(error, VIEW)?.group.id).toBe('ptg_old');
+    expect(projectTypeErrorText(error, VIEW)).toBe(
+      '“Jingle” already exists in Old formats but is archived, and so is its group. ' +
+        'Restore both instead.',
     );
   });
 

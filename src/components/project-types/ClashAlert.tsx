@@ -9,6 +9,8 @@ interface ClashAlertProps {
   message: string;
   /** The archived node the admin can restore instead, by its label. */
   restore?: LocalizedLabelView;
+  /** The Restore button's text when it does more than restore `restore`. */
+  actionText?: string;
   /** Where the archived node sits, under its Arabic label. */
   where?: string;
   pending: boolean;
@@ -16,7 +18,14 @@ interface ClashAlertProps {
 }
 
 /** A duplicate name, shown in the form, with a Restore when the clash is archived. */
-export function ClashAlert({ message, restore, where, pending, onRestore }: ClashAlertProps) {
+export function ClashAlert({
+  message,
+  restore,
+  actionText,
+  where,
+  pending,
+  onRestore,
+}: ClashAlertProps) {
   return (
     <Alert
       type="warning"
@@ -25,7 +34,7 @@ export function ClashAlert({ message, restore, where, pending, onRestore }: Clas
       action={
         restore && (
           <Button size="small" loading={pending} onClick={onRestore}>
-            Restore {restore.en}
+            {actionText ?? `Restore ${restore.en}`}
           </Button>
         )
       }

@@ -53,7 +53,7 @@ interface ProjectTypeFormModalProps {
 }
 
 const existingName = ({ type, group }: ProjectTypeLocation) =>
-  `“${type.label.en}” in ${group.name.en}`;
+  `“${type.label.en}” in ${group.archived ? 'the archived group ' : ''}${group.name.en}`;
 
 /** Under the English label: the key a new type will get, or why saving will not create one. */
 function newKeyNote(view: ProjectTypeTaxonomyView, label: LocalizedLabelView): ReactNode {
@@ -79,7 +79,8 @@ function newKeyNote(view: ProjectTypeTaxonomyView, label: LocalizedLabelView): R
       return (
         <span data-testid="project-type-key-note">
           The archived type {existingName(preview.existing)} holds the key{' '}
-          <code>{preview.existing.type.key}</code>. Saving will offer to restore it instead.
+          <code>{preview.existing.type.key}</code>. Saving will offer to restore{' '}
+          {preview.existing.group.archived ? 'both' : 'it'} instead.
         </span>
       );
   }
@@ -142,12 +143,26 @@ export function ProjectTypeFormModal({ view, group, type, onClose }: ProjectType
     if (saved) onClose();
   };
 
-  const restore = async ({ type: existing }: ProjectTypeLocation) => {
-    const saved = await run(
+  /**
+   * A type in an archived group stays out of the app's picker, so its group
+   * is restored too. The API takes either order; the type goes first so that
+   * a failed second step leaves only that type restored (still hidden, its
+   * group card offers Restore), never the group's other types back without it.
+   */
+  const restore = async ({ type: existing, group: holder }: ProjectTypeLocation) => {
+    const name = `“${existing.label.en}”`;
+    const typeRestored = await run(
       { kind: 'updateType', typeId: existing.id, input: { archived: false } },
-      { success: `Restored “${existing.label.en}”.` },
+      { success: holder.archived ? undefined : `Restored ${name}.` },
     );
-    if (saved) onClose();
+    if (!typeRestored) return;
+    if (holder.archived) {
+      await run(
+        { kind: 'updateGroup', groupId: holder.id, input: { archived: false } },
+        { success: `Restored ${name} and its group “${holder.name.en}”.` },
+      );
+    }
+    onClose();
   };
 
   const keyNote: ReactNode = type ? (
@@ -204,6 +219,11 @@ export function ProjectTypeFormModal({ view, group, type, onClose }: ProjectType
         <ClashAlert
           message={duplicate.clash.message}
           restore={restoreType?.type.label}
+          actionText={
+            restoreType?.group.archived
+              ? `Restore ${restoreType.type.label.en} and ${restoreType.group.name.en}`
+              : undefined
+          }
           where={restoreType?.group.name.en}
           pending={pending}
           onRestore={() => restoreType && void restore(restoreType)}
