@@ -13,6 +13,13 @@ const producer: AdminProjectReviewView['producer'] = {
   governorate: 'Cairo',
   verified: false,
   verificationStatus: null,
+  entityType: 'COMPANY',
+  verificationSummary: {
+    state: 'NOT_SUBMITTED',
+    approvedAt: null,
+    expiresAt: null,
+    missingKinds: ['COMMERCIAL_REGISTRY', 'TAX_ID', 'REPRESENTATIVE_ID'],
+  },
   fullName: null,
   phone: null,
   accountCreatedAt: '2026-08-19T00:00:00.000Z',
