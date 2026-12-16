@@ -222,7 +222,13 @@ describe('taxonomy hooks', () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(200, taxonomy(4)));
     await act(() => client.refetchQueries({ queryKey: SKILL_TAXONOMY_QUERY_KEYS.tree }));
 
-    expect(hook.result.current.tree.data?.revision).toBe(5);
+    // The refetch has settled into the cache by now. The hook's render comes
+    // later: Query notifies its observers on a timer that act() does not wait
+    // for, so read the cache here and wait for the render.
+    expect(client.getQueryData<SkillTaxonomyView>(SKILL_TAXONOMY_QUERY_KEYS.tree)?.revision).toBe(
+      5,
+    );
+    await waitFor(() => expect(hook.result.current.tree.data?.revision).toBe(5));
   });
 
   it('drops a tree read already in flight when a write starts', async () => {
