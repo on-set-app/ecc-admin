@@ -5,11 +5,14 @@ import {
   PRODUCER_ACCOUNT_DEFAULT_TYPE_KEYS,
   PRODUCER_ACCOUNT_GROUPS,
 } from '@/shared/taxonomy/producer-account-groups';
-import type {
-  ProducerAccountTypeGroupView,
-  ProducerAccountTypeItemView,
-  ProducerAccountTypeTaxonomyView,
+import {
+  PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH,
+  producerAccountTypeKeyFromLabel,
+  type ProducerAccountTypeGroupView,
+  type ProducerAccountTypeItemView,
+  type ProducerAccountTypeTaxonomyView,
 } from '@/shared/taxonomy/producer-account-types';
+import { normalizeSkillLabel, type LocalizedLabelView } from '@/shared/taxonomy/skill-taxonomy';
 
 import { enumLabel } from './labels';
 
@@ -73,6 +76,57 @@ export function accountTypeLabel(
   const found = locate(view, (type) => type.key === key);
   if (!found) return enumLabel(key);
   return found.type.archived ? `${found.type.label.en} (archived)` : found.type.label.en;
+}
+
+// -----------------------------------------------------------------------------
+// The key a new type will get. Mirrors the API's create rule (backend
+// producer-account-type.rules: findLabelClash, then newAccountTypeKey) so the
+// form previews the key the server will store. Keys are permanent and unique
+// across all groups, so every type counts, archived ones included.
+// -----------------------------------------------------------------------------
+
+const KEY_SUFFIX_SEPARATOR = '_';
+/** The first number a clashing key gets (X, then X_2, X_3, …). */
+const FIRST_KEY_SUFFIX = 2;
+
+export type NewAccountTypeKey =
+  /** Saving creates the type with this key. */
+  | { kind: 'key'; key: string }
+  /** A live type already uses one of the labels: saving is refused. */
+  | { kind: 'taken'; existing: AccountTypeLocation }
+  /** An archived type holds the key: saving is refused with an offer to restore it. */
+  | { kind: 'archived'; existing: AccountTypeLocation };
+
+/** Null while the English label has no Latin letter or digit to make a key from. */
+export function newAccountTypeKey(
+  view: ProducerAccountTypeTaxonomyView,
+  label: LocalizedLabelView,
+): NewAccountTypeKey | null {
+  const base = producerAccountTypeKeyFromLabel(label.en);
+  if (!base) return null;
+
+  const wanted = [label.ar, label.en].map(normalizeSkillLabel).filter(Boolean);
+  const taken = locate(
+    view,
+    (type) =>
+      !type.archived &&
+      [type.label.ar, type.label.en].some((text) => wanted.includes(normalizeSkillLabel(text))),
+  );
+  if (taken) return { kind: 'taken', existing: taken };
+
+  const holder = locate(view, (type) => type.key === base);
+  if (!holder) return { kind: 'key', key: base };
+  if (holder.type.archived) return { kind: 'archived', existing: holder };
+
+  const keys = new Set(view.groups.flatMap((group) => group.types.map((type) => type.key)));
+  for (let n = FIRST_KEY_SUFFIX; ; n += 1) {
+    const suffix = `${KEY_SUFFIX_SEPARATOR}${n}`;
+    const stem = base
+      .slice(0, PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH - suffix.length)
+      .replace(/_+$/, '');
+    const key = `${stem}${suffix}`;
+    if (!keys.has(key)) return { kind: 'key', key };
+  }
 }
 
 export function producerUsageText(producers: number): string {

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { ErrorCodes } from '@/shared';
 import {
+  PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH,
   PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED,
+  type ProducerAccountTypeItemView,
   type ProducerAccountTypeTaxonomyView,
 } from '@/shared/taxonomy/producer-account-types';
 
@@ -14,6 +16,7 @@ import {
   archivedDuplicate,
   findAccountType,
   isDefaultAccountType,
+  newAccountTypeKey,
   orderedAccountGroups,
   producerUsageText,
   socialPlatformLabel,
@@ -143,5 +146,109 @@ describe('accountTypeErrorText', () => {
     expect(accountTypeErrorText(apiError(ErrorCodes.NOT_FOUND), VIEW)).toBe(
       'It no longer exists. The list has been reloaded.',
     );
+  });
+});
+
+describe('newAccountTypeKey (the API rule, previewed)', () => {
+  const type = (id: string, key: string, en: string, archived = false) => ({
+    id,
+    key,
+    label: { ar: `ع ${en}`, en },
+    archived,
+  });
+  /** The seed with `types` added to PRODUCTION_COMPANY. */
+  const withTypes = (...types: ProducerAccountTypeItemView[]): ProducerAccountTypeTaxonomyView => ({
+    revision: 9,
+    groups: PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED.groups.map((g) =>
+      g.group === 'PRODUCTION_COMPANY' ? { ...g, types: [...g.types, ...types] } : g,
+    ),
+  });
+  const label = (en: string) => ({ ar: 'جديد', en });
+
+  it('is the key the English label gives when no type holds it', () => {
+    expect(newAccountTypeKey(VIEW, label('Post-production house'))).toEqual({
+      kind: 'key',
+      key: 'POST_PRODUCTION_HOUSE',
+    });
+  });
+
+  it('has no key for a label without a Latin letter or digit', () => {
+    expect(newAccountTypeKey(VIEW, label('  —  '))).toBeNull();
+  });
+
+  it('numbers the key past a live type with a different label that holds it: _2, then _3', () => {
+    const post = type('pat_post', 'POST_PRODUCTION', 'Post-production');
+    expect(newAccountTypeKey(withTypes(post), label('Post production'))).toEqual({
+      kind: 'key',
+      key: 'POST_PRODUCTION_2',
+    });
+    const post2 = type('pat_post_2', 'POST_PRODUCTION_2', 'Post / production');
+    expect(newAccountTypeKey(withTypes(post, post2), label('Post production'))).toEqual({
+      kind: 'key',
+      key: 'POST_PRODUCTION_3',
+    });
+  });
+
+  it('skips a numbered key an archived type holds, since keys are never reused', () => {
+    const post = type('pat_post', 'POST_PRODUCTION', 'Post-production');
+    const old = type('pat_post_2', 'POST_PRODUCTION_2', 'Post / production', true);
+    expect(newAccountTypeKey(withTypes(post, old), label('Post production'))).toEqual({
+      kind: 'key',
+      key: 'POST_PRODUCTION_3',
+    });
+  });
+
+  it('counts keys in every group, not only the one the type goes into', () => {
+    // The seed's AGENCY default holds ADVERTISING_AGENCY.
+    expect(newAccountTypeKey(VIEW, label('Advertising-agency'))).toEqual({
+      kind: 'key',
+      key: 'ADVERTISING_AGENCY_2',
+    });
+  });
+
+  it('cuts a long key to make room for the number, like the API', () => {
+    const long = 'A'.repeat(PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH);
+    const holder = type('pat_long', long, `${long}!`);
+    const preview = newAccountTypeKey(withTypes(holder), label(long));
+    expect(preview).toEqual({
+      kind: 'key',
+      key: `${'A'.repeat(PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH - 2)}_2`,
+    });
+  });
+
+  it('drops the underscore a cut leaves at the end before numbering', () => {
+    const base = `${'A'.repeat(PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH - 3)}_BC`;
+    const holder = type('pat_long', base, 'Long one');
+    expect(newAccountTypeKey(withTypes(holder), label(base.replace(/_/g, ' ')))).toEqual({
+      kind: 'key',
+      key: `${'A'.repeat(PRODUCER_ACCOUNT_TYPE_KEY_MAX_LENGTH - 3)}_2`,
+    });
+  });
+
+  it('points at an archived type that holds the key: saving offers to restore it', () => {
+    expect(newAccountTypeKey(VIEW, label('Casting  Agency'))).toEqual({
+      kind: 'archived',
+      existing: findAccountType(VIEW, 'pat_casting'),
+    });
+  });
+
+  it('points at a live type that already uses the label: saving is refused', () => {
+    expect(newAccountTypeKey(VIEW, label('  advertising   agency '))).toEqual({
+      kind: 'taken',
+      existing: findAccountType(VIEW, 'pat_advertising_agency'),
+    });
+    // The Arabic label clashes too, in either language.
+    expect(newAccountTypeKey(VIEW, { ar: 'Brand', en: 'Something new' })).toEqual({
+      kind: 'taken',
+      existing: findAccountType(VIEW, 'pat_brand'),
+    });
+  });
+
+  it("lets an archived type's label be reused when its key is free", () => {
+    const renamed = type('pat_old', 'OLD_KEY', 'Location scouts', true);
+    expect(newAccountTypeKey(withTypes(renamed), label('Location scouts'))).toEqual({
+      kind: 'key',
+      key: 'LOCATION_SCOUTS',
+    });
   });
 });

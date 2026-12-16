@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 import { ApiError, apiRequest, type RequestOptions } from '@/lib/api';
 import { ErrorCodes, type ProducerAccountGroup } from '@/shared';
@@ -79,9 +85,8 @@ export function newerAccountTypes(
   return current && current.revision > incoming.revision ? current : incoming;
 }
 
-/** The whole list; also what labels a producer's stored accountTypeKey elsewhere. */
-export function useProducerAccountTypesQuery() {
-  return useQuery({
+const accountTypesQuery = () =>
+  queryOptions({
     queryKey: PRODUCER_ACCOUNT_TYPE_QUERY_KEYS.list,
     queryFn: () => apiRequest<ProducerAccountTypeTaxonomyView>(PRODUCER_ACCOUNT_TYPE_PATHS.root),
     structuralSharing: (current, incoming) =>
@@ -90,6 +95,25 @@ export function useProducerAccountTypesQuery() {
         incoming as ProducerAccountTypeTaxonomyView,
       ),
   });
+
+/** The whole list; also what labels a producer's stored accountTypeKey elsewhere. */
+export function useProducerAccountTypesQuery() {
+  return useQuery(accountTypesQuery());
+}
+
+/**
+ * Fetches the list now and answers with the copy it leaves in the cache, for
+ * an error that names a type (a 409 duplicate's existingTypeId) which the
+ * cached copy may not know yet or may show in an old state. Rejects when the
+ * reload fails, so a caller never mistakes the old copy for a fresh one.
+ */
+export async function reloadProducerAccountTypes(
+  queryClient: QueryClient,
+): Promise<ProducerAccountTypeTaxonomyView | undefined> {
+  const { queryKey } = accountTypesQuery();
+  await queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' });
+  await queryClient.fetchQuery({ ...accountTypesQuery(), staleTime: 0 });
+  return queryClient.getQueryData(queryKey);
 }
 
 export function useProducerAccountTypeUsageQuery() {

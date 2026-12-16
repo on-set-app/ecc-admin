@@ -1,9 +1,12 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Modal } from 'antd';
 import type { Rule } from 'antd/es/form';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 
+import { reloadProducerAccountTypes } from '@/api/producerAccountTypes';
 import { Ar } from '@/components/skills/Controls';
 import { LabelFields } from '@/components/skills/LabelFields';
 import { ApiError } from '@/lib/api';
@@ -11,6 +14,7 @@ import {
   accountGroupLabel,
   accountTypeErrorText,
   archivedDuplicate,
+  newAccountTypeKey,
   type AccountTypeLocation,
 } from '@/lib/producerAccountTypes';
 import { changedFields, cleanLabel } from '@/lib/skillTaxonomy';
@@ -29,6 +33,7 @@ interface FormValues {
 }
 
 const EN_LABEL_PATH: ['label', 'en'] = ['label', 'en'];
+const AR_LABEL_PATH: ['label', 'ar'] = ['label', 'ar'];
 
 /** A 409 duplicate, shown in the form: what clashes and, if archived, the type to restore. */
 interface Clash {
@@ -52,23 +57,69 @@ const NEEDS_KEY: Rule = {
       : Promise.reject(new Error('Needs a Latin letter or digit: the key is made from it.')),
 };
 
+const existingName = ({ type, group }: AccountTypeLocation) =>
+  `“${type.label.en}” in ${accountGroupLabel(group.group)}`;
+
+/** Under the English label: the key a new type will get, or why saving will not create one. */
+function newKeyNote(view: ProducerAccountTypeTaxonomyView, label: LocalizedLabelView): ReactNode {
+  const preview = newAccountTypeKey(view, label);
+  switch (preview?.kind) {
+    case undefined:
+      return undefined;
+    case 'key':
+      return (
+        <span>
+          Key <code data-testid="account-type-key">{preview.key}</code> — permanent.
+        </span>
+      );
+    case 'taken':
+      return (
+        <span data-testid="account-type-key-note">
+          {existingName(preview.existing)} already uses this name.
+        </span>
+      );
+    case 'archived':
+      return (
+        <span data-testid="account-type-key-note">
+          The archived type {existingName(preview.existing)} holds the key{' '}
+          <code>{preview.existing.type.key}</code>. Saving will offer to restore it instead.
+        </span>
+      );
+  }
+}
+
 export function AccountTypeFormModal({ view, group, type, onClose }: AccountTypeFormModalProps) {
   const { run, pending } = useAccountTypeAction(view);
+  const queryClient = useQueryClient();
   const [form] = Form.useForm<FormValues>();
   const [clash, setClash] = useState<Clash | null>(null);
+  const [checking, setChecking] = useState(false);
   const enLabel = Form.useWatch(EN_LABEL_PATH, form) ?? '';
+  const arLabel = Form.useWatch(AR_LABEL_PATH, form) ?? '';
   const groupName = accountGroupLabel(group);
   const initial: FormValues = { label: type?.label ?? { ar: '', en: '' } };
+
+  /**
+   * The 409 names the clashing type by id, which our copy of the list may not
+   * have yet or may show archived when it no longer is: reload, then judge
+   * against the fresh list. Restore is offered only when that says archived.
+   */
+  const explainDuplicate = async (error: ApiError) => {
+    setChecking(true);
+    const fresh = await reloadProducerAccountTypes(queryClient).catch(() => undefined);
+    setClash({
+      message: accountTypeErrorText(error, fresh),
+      restore: archivedDuplicate(error, fresh),
+    });
+    setChecking(false);
+  };
 
   /** A duplicate belongs in the form, with a Restore when the clash is archived. */
   const claimDuplicate = (error: unknown): boolean => {
     if (!(error instanceof ApiError) || error.code !== ErrorCodes.PRODUCER_ACCOUNT_TYPE_DUPLICATE) {
       return false;
     }
-    setClash({
-      message: accountTypeErrorText(error, view),
-      restore: archivedDuplicate(error, view),
-    });
+    void explainDuplicate(error);
     return true;
   };
 
@@ -104,7 +155,14 @@ export function AccountTypeFormModal({ view, group, type, onClose }: AccountType
     if (saved) onClose();
   };
 
-  const key = type?.key ?? producerAccountTypeKeyFromLabel(enLabel);
+  const keyNote: ReactNode = type ? (
+    <span>
+      Key <code data-testid="account-type-key">{type.key}</code> — permanent, it does not change
+      with the label.
+    </span>
+  ) : (
+    newKeyNote(view, { ar: arLabel, en: enLabel })
+  );
 
   return (
     <Modal
@@ -113,7 +171,7 @@ export function AccountTypeFormModal({ view, group, type, onClose }: AccountType
       okText={type ? 'Save' : 'Add type'}
       onOk={onSave}
       onCancel={onClose}
-      okButtonProps={{ loading: pending }}
+      okButtonProps={{ loading: pending || checking }}
       destroyOnHidden
     >
       {type && (
@@ -126,14 +184,7 @@ export function AccountTypeFormModal({ view, group, type, onClose }: AccountType
           name="label"
           noun="label"
           enRules={type ? [] : [NEEDS_KEY]}
-          enExtra={
-            key ? (
-              <span>
-                Key <code data-testid="account-type-key">{key}</code>
-                {type ? ' — permanent, it does not change with the label.' : ' — permanent.'}
-              </span>
-            ) : undefined
-          }
+          enExtra={keyNote}
         />
       </Form>
       {clash && (

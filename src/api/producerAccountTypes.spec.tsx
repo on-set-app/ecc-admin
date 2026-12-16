@@ -12,6 +12,7 @@ import {
 import {
   newerAccountTypes,
   PRODUCER_ACCOUNT_TYPE_QUERY_KEYS as KEYS,
+  reloadProducerAccountTypes,
   requestAccountTypeChange,
   useProducerAccountTypeMutation,
 } from './producerAccountTypes';
@@ -103,6 +104,24 @@ describe('producer account type writes', () => {
     ).rejects.toMatchObject({ code: 'PRODUCER_ACCOUNT_TYPE_STALE_ORDER' });
 
     expect(invalidated(client, KEYS.list)).toBe(true);
+  });
+
+  it('reloads the list on demand and answers with the fresh copy', async () => {
+    fetchMock.mockImplementation(async () => json(at(9)));
+    const client = seeded(7);
+
+    const fresh = await reloadProducerAccountTypes(client);
+
+    expect(fresh?.revision).toBe(9);
+    expect(client.getQueryData<ProducerAccountTypeTaxonomyView>(KEYS.list)?.revision).toBe(9);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([API]);
+  });
+
+  it('rejects when the reload fails, rather than answering with the old copy', async () => {
+    fetchMock.mockImplementation(async () => json({ title: 'Down' }, 503));
+    const client = seeded(7);
+
+    await expect(reloadProducerAccountTypes(client)).rejects.toBeDefined();
   });
 
   it('keeps the newer copy when an older one arrives late', () => {
