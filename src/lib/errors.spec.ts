@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from './api';
-import { errorText, GENERIC_ERROR_MESSAGE, isConflict } from './errors';
+import { errorText, GENERIC_ERROR_MESSAGE, isConflict, isNotFound } from './errors';
 
 describe('errorText', () => {
   it('never shows the ApiError class name', () => {
@@ -30,5 +30,11 @@ describe('errorText', () => {
   it('detects a 409 state conflict', () => {
     expect(isConflict(new ApiError(409, 'X', 'x'))).toBe(true);
     expect(isConflict(new ApiError(400, 'X', 'x'))).toBe(false);
+  });
+
+  it('detects a 404 not found', () => {
+    expect(isNotFound(new ApiError(404, 'NOT_FOUND', 'x'))).toBe(true);
+    expect(isNotFound(new ApiError(500, 'INTERNAL_ERROR', 'x'))).toBe(false);
+    expect(isNotFound(new Error('x'))).toBe(false);
   });
 });

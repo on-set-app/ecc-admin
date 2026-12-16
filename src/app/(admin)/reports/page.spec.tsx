@@ -115,21 +115,38 @@ const reads = () =>
     .filter((url) => url.pathname.endsWith('/admin/reports'))
     .map((url) => url.searchParams);
 
-/** A queue answer with a cursor to a next page. */
-const page = (items: AdminReportView[], nextCursor: string | null = null) =>
-  json({ items, nextCursor });
+/** Reads of one report (GET /admin/reports/:id), by id. */
+const singleReads = () =>
+  fetchMock.mock.calls
+    .map(([url]) => new URL(String(url)).pathname)
+    .filter((path) => path.includes('/admin/reports/'))
+    .map((path) => decodeURIComponent(path.split('/admin/reports/')[1]));
+
+/** A report that is not in the queue's first page (a recent NORMAL one, say). */
+const LATER = report({
+  id: 'r-later',
+  subjectId: 'pp-lotus',
+  subject: { ...report({}).subject, title: 'Lotus Pictures' },
+});
+
+/** Set per test: what GET /admin/reports/:id answers. */
+let answerOne: (id: string) => Response;
 
 describe('/reports', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/reports');
     replace.mockClear();
-    fetchMock
-      .mockReset()
-      .mockImplementation(async (input) =>
-        String(input).startsWith(`${API}?`)
-          ? json({ items: QUEUE, nextCursor: null })
-          : json({ title: 'Not found' }, 404),
-      );
+    answerOne = (id) =>
+      id === LATER.id
+        ? json(LATER)
+        : json({ code: 'NOT_FOUND', status: 404, title: 'Report not found' }, 404);
+    fetchMock.mockReset().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith(`${API}?`)) return json({ items: QUEUE, nextCursor: null });
+      if (url.startsWith(`${API}/`))
+        return answerOne(decodeURIComponent(url.slice(API.length + 1)));
+      return json({ title: 'Not found' }, 404);
+    });
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -225,45 +242,64 @@ describe('/reports', () => {
   });
 
   describe('a link to one report', () => {
-    it('opens the linked report from the whole queue, and closing forgets the link', async () => {
-      window.history.replaceState(null, '', reportPath('r-matched'));
-      const user = userEvent.setup();
-      renderPage();
-
-      const drawer = await screen.findByRole('dialog');
-      expect(within(drawer).getByText('Sphinx Media')).toBeInTheDocument();
-      // Any status: a decided report is still found.
-      expect(reads()[0].has('status')).toBe(false);
-
-      await user.click(within(drawer).getByRole('button', { name: 'Close' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(new URLSearchParams(window.location.search).has('report')).toBe(false);
-    });
-
-    it('keeps loading the queue until the linked report turns up', async () => {
-      const later = report({
-        id: 'r-later',
-        subjectId: 'pp-lotus',
-        subject: { ...report({}).subject, title: 'Lotus Pictures' },
-      });
-      fetchMock.mockImplementation(async (input) =>
-        new URL(String(input)).searchParams.get('cursor') === 'c2'
-          ? page([later])
-          : page(QUEUE, 'c2'),
-      );
-      window.history.replaceState(null, '', reportPath('r-later'));
+    it('reads the linked report directly and opens it, whatever the queue shows', async () => {
+      window.history.replaceState(null, '', reportPath(LATER.id));
       renderPage();
 
       const drawer = await screen.findByRole('dialog');
       expect(within(drawer).getByText('Lotus Pictures')).toBeInTheDocument();
-      expect(reads().map((q) => q.get('cursor'))).toEqual([null, 'c2']);
+      expect(singleReads()).toEqual([LATER.id]);
+      // One queue page only: nothing pages through the queue looking for it.
+      expect(reads().map((q) => q.get('cursor'))).toEqual([null]);
     });
 
-    it('says so when the linked report is not in the queue', async () => {
+    it('closes at once, before the navigation that forgets the link lands', async () => {
+      window.history.replaceState(null, '', reportPath(LATER.id));
+      const user = userEvent.setup();
+      renderPage();
+      const drawer = await screen.findByRole('dialog');
+
+      // Hold the old URL, as Next does until its navigation finishes.
+      replace.mockImplementationOnce(() => {});
+      await user.click(within(drawer).getByRole('button', { name: 'Close' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(new URLSearchParams(window.location.search).get('report')).toBe(LATER.id);
+      expect(replace).toHaveBeenLastCalledWith('/reports?status=ALL');
+    });
+
+    it('says so when no report has the linked id', async () => {
       window.history.replaceState(null, '', reportPath('r-gone'));
       renderPage();
 
       expect(await screen.findByText('Could not find the linked report')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(singleReads()).toEqual(['r-gone']);
+    });
+
+    it('offers a retry when the read fails, without asking again on its own', async () => {
+      answerOne = () => json({ code: 'INTERNAL_ERROR', status: 500, title: 'Boom' }, 500);
+      window.history.replaceState(null, '', reportPath(LATER.id));
+      const user = userEvent.setup();
+      renderPage();
+
+      expect(await screen.findByText('Could not load the linked report')).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(singleReads()).toHaveLength(1);
+
+      answerOne = () => json(LATER);
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Lotus Pictures');
+      expect(singleReads()).toHaveLength(2);
+    });
+
+    it('ignores an empty link', async () => {
+      window.history.replaceState(null, '', '/reports?report=');
+      renderPage();
+      await rowOf('Nile Films');
+
+      expect(singleReads()).toEqual([]);
+      expect(screen.queryByText(/linked report/)).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });

@@ -1,8 +1,9 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiRequest } from '@/lib/api';
 import type {
   AdminReportListResult,
+  AdminReportView,
   ReportPriority,
   ReportSource,
   ReportStatus,
@@ -34,6 +35,7 @@ export const REPORT_QUERY_KEYS = {
       filters.priority ?? 'all',
       filters.source ?? 'all',
     ] as const,
+  one: (id: string) => ['admin', 'reports', 'one', id] as const,
 };
 
 function buildQuery(filters: ReportFilters, cursor?: string): string {
@@ -53,6 +55,20 @@ export function useAdminReportsQuery(filters: ReportFilters) {
       apiRequest<AdminReportListResult>(`/admin/reports${buildQuery(filters, pageParam)}`),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+/**
+ * One report in the queue's row shape, whatever its status
+ * (GET /v1/admin/reports/:id; 404 when there is none). For a link to a
+ * report; disabled while `id` is null. Under REPORT_QUERY_KEYS.all, so a
+ * review or a decision refreshes it with the queue.
+ */
+export function useAdminReportQuery(id: string | null) {
+  return useQuery({
+    queryKey: REPORT_QUERY_KEYS.one(id ?? ''),
+    queryFn: () => apiRequest<AdminReportView>(`/admin/reports/${encodeURIComponent(id ?? '')}`),
+    enabled: id !== null,
   });
 }
 

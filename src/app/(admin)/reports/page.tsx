@@ -20,17 +20,18 @@ import { Suspense, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import {
+  useAdminReportQuery,
   useAdminReportsQuery,
   useResolveReportMutation,
   useReviewReportMutation,
 } from '@/api/reports';
 import { HIDE_EFFECT_COPY } from '@/components/moderation/VisibilityControls';
 import { reasonRules } from '@/components/moderation/reasonRules';
+import { LinkedReportError } from '@/components/reports/LinkedReportError';
 import { ReportDetails } from '@/components/reports/ReportDetails';
 import { PRIORITY_COLORS, STATUS_COLORS } from '@/components/reports/reportLook';
 import { ReportQueueFilters, ReportQueueParams } from '@/components/reports/ReportQueueFilters';
 import { ReportSourceCell } from '@/components/reports/ReportSourceCell';
-import { useLinkedReport } from '@/components/reports/useLinkedReport';
 import { formatDateTime } from '@/lib/dates';
 import { errorText } from '@/lib/errors';
 import { enumLabel } from '@/lib/labels';
@@ -82,16 +83,20 @@ function ReportsQueue() {
       : (readEnumParam(params, STATUS, ReportStatusValues) ?? DEFAULT_STATUS);
   const priority = readEnumParam(params, PRIORITY, ReportPriorityValues);
   const source = readEnumParam(params, SOURCE, ReportSourceValues);
-  const linkedId = params.get(REPORT_LINK_PARAM);
+  // An empty ?report= names nothing.
+  const linkedId = params.get(REPORT_LINK_PARAM) || null;
   /** The row the admin opened; a link's report shows until they pick another. */
   const [picked, setPicked] = useState<AdminReportView | null>(null);
+  /** A link the admin closed: gone at once, before the URL catches up. */
+  const [dismissedLink, setDismissedLink] = useState<string | null>(null);
+  const activeLink = linkedId !== dismissedLink ? linkedId : null;
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveForm] = Form.useForm<ResolveReportInput>();
   const action = Form.useWatch('action', resolveForm);
   const submittingRef = useRef(false);
   const list = useAdminReportsQuery({ status, priority, source });
-  const linked = useLinkedReport(linkedId, list);
-  const selected = picked ?? linked.report ?? null;
+  const linked = useAdminReportQuery(activeLink);
+  const selected = picked ?? (activeLink ? linked.data : undefined) ?? null;
   const review = useReviewReportMutation();
   const resolve = useResolveReportMutation();
 
@@ -101,7 +106,11 @@ function ReportsQueue() {
   // A filter change ends a link to one report.
   const applyFilters = (changes: Record<string, string | undefined>) =>
     apply({ ...changes, [REPORT_LINK_PARAM]: undefined });
-  const forgetLink = () => linkedId !== null && apply({ [REPORT_LINK_PARAM]: undefined });
+  const forgetLink = () => {
+    if (linkedId === null) return;
+    setDismissedLink(linkedId);
+    apply({ [REPORT_LINK_PARAM]: undefined });
+  };
 
   const columns: ColumnsType<AdminReportView> = [
     {
@@ -175,10 +184,12 @@ function ReportsQueue() {
       .catch(() => undefined);
   };
 
-  /** Re-read the just-resolved report from a fresh list page, if it's still there. */
+  /** Re-read the just-resolved report: from a fresh list page, or the link's own read. */
   const refetchSelected = async (id: string) => {
     const refreshed = await list.refetch();
-    const fresh = refreshed.data?.pages.flatMap((p) => p.items).find((r) => r.id === id);
+    const fresh =
+      refreshed.data?.pages.flatMap((p) => p.items).find((r) => r.id === id) ??
+      (id === activeLink ? (await linked.refetch()).data : undefined);
     setPicked(fresh ?? null);
   };
 
@@ -241,14 +252,12 @@ function ReportsQueue() {
           onChange={applyFilters}
         />
       </div>
-      {linked.missing && (
-        <Alert
-          type="warning"
-          showIcon
-          title="Could not find the linked report"
-          description="It is not in the part of the queue read so far, or it was deleted."
-          closable={{ 'aria-label': 'Dismiss' }}
-          onClose={forgetLink}
+      {activeLink && linked.isError && (
+        <LinkedReportError
+          error={linked.error}
+          retrying={linked.isFetching}
+          onRetry={() => void linked.refetch()}
+          onDismiss={forgetLink}
         />
       )}
       {list.isError && (

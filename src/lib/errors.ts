@@ -29,3 +29,10 @@ const HTTP_CONFLICT = 409;
 export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === HTTP_CONFLICT;
 }
+
+const HTTP_NOT_FOUND = 404;
+
+/** The thing asked for does not exist (or no longer does). */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === HTTP_NOT_FOUND;
+}
