@@ -1,5 +1,6 @@
 import {
   queryOptions,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -44,6 +45,9 @@ export const PROJECT_TYPE_QUERY_KEYS = {
   list: ['admin', 'project-types', 'list'] as const,
   usage: ['admin', 'project-types', 'usage'] as const,
 };
+
+/** Every project type write carries this key, whichever card or form sent it. */
+export const PROJECT_TYPE_MUTATION_KEY = ['admin', 'project-types', 'write'] as const;
 
 /** One admin write. `kind` names the endpoint; the rest is its path ids and body. */
 export type ProjectTypeChange =
@@ -142,10 +146,21 @@ export function useProjectTypeUsageQuery() {
   });
 }
 
+/**
+ * True while any project type write is in flight. A reorder names the whole
+ * new order, and the server checks only which ids it holds, not the order
+ * they had: a move built from a copy that a pending write is about to
+ * replace would land and silently undo that write. Moves wait for this.
+ */
+export function useProjectTypeWriteInFlight(): boolean {
+  return useIsMutating({ mutationKey: PROJECT_TYPE_MUTATION_KEY }) > 0;
+}
+
 export function useProjectTypeMutation() {
   const queryClient = useQueryClient();
   const { list, usage } = PROJECT_TYPE_QUERY_KEYS;
   return useMutation({
+    mutationKey: PROJECT_TYPE_MUTATION_KEY,
     mutationFn: requestProjectTypeChange,
     // A list read still in flight predates this write; drop it rather than
     // let it race the write's own (newer) response.

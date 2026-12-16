@@ -10,6 +10,7 @@ import {
 import { App, Button, Card, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
+import { useProjectTypeWriteInFlight } from '@/api/projectTypes';
 import { SkeletonBar } from '@/components/metrics/States';
 import { Ar, IconAction, ReorderButtons } from '@/components/skills/Controls';
 import { legacyTypeLabel, pinnedLegacyType, projectTypeUsageText } from '@/lib/projectTypes';
@@ -50,7 +51,9 @@ export function ProjectTypeGroupCard({
   onRenameGroup,
   announce,
 }: ProjectTypeGroupCardProps) {
-  const { run, pending } = useProjectTypeAction(view);
+  const { run } = useProjectTypeAction(view);
+  // Any card's or form's write holds every move (see useProjectTypeWriteInFlight).
+  const writing = useProjectTypeWriteInFlight();
   const { modal } = App.useApp();
   const groupName = group.name.en;
   const groupIds = view.groups.map((g) => g.id);
@@ -178,7 +181,7 @@ export function ProjectTypeGroupCard({
             label={type.label.en}
             index={index}
             count={group.types.length}
-            busy={pending}
+            busy={writing}
             onMove={(delta) => moveType(type, delta)}
           />
           <IconAction
@@ -222,7 +225,7 @@ export function ProjectTypeGroupCard({
             label={groupName}
             index={groupIds.indexOf(group.id)}
             count={groupIds.length}
-            busy={pending}
+            busy={writing}
             onMove={moveGroup}
           />
           <IconAction
