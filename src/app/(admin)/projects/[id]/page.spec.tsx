@@ -120,6 +120,12 @@ function review(
       accountCreatedAt: '2026-11-01T00:00:00.000Z',
       accountAgeDays: 45,
       projectCounts: { total: 1, published: 0, rejected: 0, pendingReview: 1 },
+      accountGroup: 'PRODUCTION_COMPANY',
+      accountTypeKey: 'MEDIA_PRODUCTION_HOUSE',
+      contactName: 'Omar Said',
+      jobTitle: 'Head of production',
+      about: null,
+      socialLinks: [],
       ...overrides,
     },
     signals: {

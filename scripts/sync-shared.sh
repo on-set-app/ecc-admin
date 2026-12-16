@@ -15,6 +15,9 @@ FILES=(
   taxonomy/skill-taxonomy.ts
   taxonomy/categories.ts
   taxonomy/block-reasons.ts
+  taxonomy/attributes.ts
+  taxonomy/producer-account-groups.ts
+  taxonomy/producer-account-types.ts
   dto/common.ts
   dto/name.ts
   dto/auth.ts
@@ -31,6 +34,8 @@ FILES=(
   dto/project.ts
   dto/admin-metrics.ts
   dto/admin-talent-block.ts
+  dto/producer.ts
+  dto/talent.ts
 )
 for f in "${FILES[@]}"; do
   mkdir -p "$DST/$(dirname "$f")"
