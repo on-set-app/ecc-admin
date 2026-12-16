@@ -4,21 +4,30 @@ import { ErrorCodes } from '@/shared';
 import {
   normalizeSkillLabel,
   SKILL_GROUP_ICON_OPTIONS,
+  SKILL_LEVEL_SCALES,
+  SkillLevelScaleValues,
   type LocalizedLabelView,
   type SkillGroupView,
   type SkillItemView,
+  type SkillLevelView,
+  type SkillLevelScaleView,
   type SkillSectionView,
   type SkillTaxonomyView,
   type SkillUsageCounts,
   type SkillUsageResponse,
 } from '@/shared/taxonomy/skill-taxonomy';
-import { SKILL_LEVELS, type SkillLevelScale } from '@/shared/taxonomy/skills';
+import type { SkillLevelScale } from '@/shared/taxonomy/skills';
 
 // =============================================================================
 // Pure helpers for the Skills page: ordering, usage, the level-clearing
 // warning, the duplicate pre-check and the copy for taxonomy error codes.
 // =============================================================================
 
+/**
+ * Scale names. The shared data has each scale's rungs but no name for the
+ * scale itself; typed over the shared union, so a new scale is a compile
+ * error until it is named here.
+ */
 export const LEVEL_SCALE_LABELS: Readonly<Record<SkillLevelScale, string>> = {
   LANG: 'Language level',
   PRO: 'Proficiency level',
@@ -36,9 +45,45 @@ export const UNTITLED_SECTION = 'Untitled section';
 
 const ZERO_USAGE: SkillUsageCounts = { talents: 0, roles: 0, leveledPicks: 0 };
 
-/** "Beginner · Intermediate · Fluent" */
-export function levelLadder(scale: SkillLevelScale): string {
-  return SKILL_LEVELS[scale].en.join(' · ');
+export const NO_LEVEL_SCALE_LABEL = 'No levels';
+
+/**
+ * A scale's rungs (lowest first; `value` is what a talent's pick stores),
+ * from the taxonomy's levelScales, so level labels are data. A server that
+ * predates levelScales falls back to the shared copy.
+ */
+export function levelScaleOf(
+  taxonomy: Pick<SkillTaxonomyView, 'levelScales'> | undefined,
+  scale: SkillLevelScale,
+): SkillLevelScaleView {
+  const live = taxonomy?.levelScales?.find((candidate) => candidate.key === scale);
+  return live ?? SKILL_LEVEL_SCALES.find((candidate) => candidate.key === scale)!;
+}
+
+/** "Familiar · Worked in it · Qualified" */
+export function levelLadder(scale: Pick<SkillLevelScaleView, 'levels'>): string {
+  return scale.levels.map((level) => level.label.en).join(' · ');
+}
+
+export interface LevelScaleChoice {
+  /** null: the section has no scale. */
+  key: SkillLevelScale | null;
+  name: string;
+  levels: readonly SkillLevelView[];
+}
+
+/** What a section's scale can be: none, then every shared scale in the shared order. */
+export function levelScaleChoices(
+  taxonomy: Pick<SkillTaxonomyView, 'levelScales'> | undefined,
+): LevelScaleChoice[] {
+  return [
+    { key: null, name: NO_LEVEL_SCALE_LABEL, levels: [] },
+    ...SkillLevelScaleValues.map((key) => ({
+      key,
+      name: LEVEL_SCALE_LABELS[key],
+      levels: levelScaleOf(taxonomy, key).levels,
+    })),
+  ];
 }
 
 export function groupIconLabel(icon: string): string {
@@ -123,9 +168,10 @@ export function usageText(counts: SkillUsageCounts): string {
 }
 
 /**
- * Stored levels a scale change would clear. The LANG and PRO ladders share
- * no level, so leaving a scale (for the other one or for none) clears every
- * leveled pick in the section; adding a scale to an unleveled one clears none.
+ * Stored levels a scale change would clear. No stored value repeats across
+ * the scales (LANG, PRO, BACKGROUND, LICENCE), so leaving a scale (for
+ * another one or for none) clears every leveled pick in the section; adding
+ * a scale to an unleveled one clears none.
  */
 export function levelsClearedByScaleChange(
   from: SkillLevelScale | null,

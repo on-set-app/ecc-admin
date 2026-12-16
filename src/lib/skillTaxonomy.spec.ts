@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/lib/api';
-import { SKILL_LEVEL_SCALES, type SkillTaxonomyView } from '@/shared/taxonomy/skill-taxonomy';
+import {
+  SKILL_LEVEL_SCALES,
+  SkillLevelScaleValues,
+  type SkillTaxonomyView,
+} from '@/shared/taxonomy/skill-taxonomy';
 
 import {
   addedId,
@@ -9,6 +13,10 @@ import {
   cleanLabel,
   findDuplicateSkill,
   findSection,
+  LEVEL_SCALE_LABELS,
+  levelLadder,
+  levelScaleChoices,
+  levelScaleOf,
   levelsClearedByScaleChange,
   moveId,
   movedMessage,
@@ -136,6 +144,59 @@ describe('levelsClearedByScaleChange', () => {
     expect(levelsClearedByScaleChange('PRO', null, 9)).toBe(9);
     expect(levelsClearedByScaleChange(null, 'PRO', 9)).toBe(0);
     expect(levelsClearedByScaleChange('PRO', 'PRO', 9)).toBe(0);
+    // No stored value repeats across scales, the new ones included.
+    expect(levelsClearedByScaleChange('BACKGROUND', 'LICENCE', 4)).toBe(4);
+    expect(levelsClearedByScaleChange('LICENCE', 'LICENCE', 4)).toBe(0);
+  });
+});
+
+describe('level scales', () => {
+  it('names every shared scale', () => {
+    for (const scale of SkillLevelScaleValues) expect(LEVEL_SCALE_LABELS[scale]).toBeTruthy();
+  });
+
+  it("reads a scale's rungs from the taxonomy's levelScales", () => {
+    const relabelled: SkillTaxonomyView = {
+      ...TAXONOMY,
+      levelScales: SKILL_LEVEL_SCALES.map((scale) =>
+        scale.key === 'LICENCE'
+          ? {
+              ...scale,
+              levels: scale.levels.map((l, i) => ({
+                ...l,
+                label: { ...l.label, en: `Rung ${i + 1}` },
+              })),
+            }
+          : scale,
+      ),
+    };
+    expect(levelLadder(levelScaleOf(relabelled, 'LICENCE'))).toBe('Rung 1 · Rung 2 · Rung 3');
+  });
+
+  it('falls back to the shared scales when the taxonomy predates levelScales', () => {
+    const older = { ...TAXONOMY, levelScales: [] };
+    expect(levelLadder(levelScaleOf(older, 'BACKGROUND'))).toBe(
+      'Familiar · Worked in it · Qualified',
+    );
+    expect(levelLadder(levelScaleOf(undefined, 'LANG'))).toBe(
+      SKILL_LEVEL_SCALES.find((s) => s.key === 'LANG')!
+        .levels.map((l) => l.label.en)
+        .join(' · '),
+    );
+  });
+
+  it('offers all four scales, named, in the shared order, after no scale', () => {
+    const choices = levelScaleChoices(TAXONOMY);
+    expect(choices.map((c) => c.key)).toEqual([null, 'LANG', 'PRO', 'BACKGROUND', 'LICENCE']);
+    expect(choices.map((c) => c.name)).toEqual([
+      'No levels',
+      'Language level',
+      'Proficiency level',
+      'Professional background',
+      'Driving licence',
+    ]);
+    expect(choices[0].levels).toEqual([]);
+    expect(choices[4].levels.map((l) => l.value)).toEqual(['بتعلم', 'معايا رخصة', 'محترف']);
   });
 });
 

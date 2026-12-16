@@ -82,6 +82,8 @@ function reordered(url: string, ids: string[]): SkillTaxonomyView {
 
 /** Set per test: a failing status makes the taxonomy read fail. */
 let treeStatus = 200;
+/** Set per test: what the taxonomy read answers. */
+let tree: SkillTaxonomyView = TAXONOMY;
 
 // Full antd trees with ~10 table rows: role queries are slow under jsdom.
 vi.setConfig({ testTimeout: 20_000 });
@@ -90,13 +92,14 @@ describe('<SkillsPage>', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/skills');
     treeStatus = 200;
+    tree = TAXONOMY;
     fetchMock.mockReset().mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
       if (method === 'GET' && url.endsWith('/usage')) return json(USAGE);
       if (method === 'GET') {
         return treeStatus === 200
-          ? json(TAXONOMY)
+          ? json(tree)
           : json({ code: 'INTERNAL_ERROR', status: treeStatus, title: 'Boom' }, treeStatus);
       }
       if (url.endsWith('/skills-order'))
@@ -187,10 +190,73 @@ describe('<SkillsPage>', () => {
     // Wait for usage so the count is known.
     await screen.findByRole('button', { name: /^Used by 4 talents/ });
     await user.click(screen.getByRole('button', { name: 'Edit section Untitled section' }));
-    await user.click(await screen.findByRole('combobox', { name: 'Level scale' }));
-    await user.click(await screen.findByTitle('No levels'));
+    await user.click(await screen.findByRole('radio', { name: /^No levels/ }));
 
     expect(await screen.findByText('3 stored levels will be cleared')).toBeInTheDocument();
+  });
+
+  it("offers all four level scales with each rung's label and stored value", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit section Untitled section' }));
+    const picker = await screen.findByRole('radiogroup', { name: 'Level scale' });
+    const radios = within(picker).getAllByRole('radio');
+    expect(
+      radios.map((radio) => radio.closest('label')?.querySelector('strong')?.textContent),
+    ).toEqual([
+      'No levels',
+      'Language level',
+      'Proficiency level',
+      'Professional background',
+      'Driving licence',
+    ]);
+    // The seed's Performance section is on the proficiency scale.
+    expect(within(picker).getByRole('radio', { name: /^Proficiency level/ })).toBeChecked();
+
+    const licence = within(picker).getByTestId('level-scale-LICENCE');
+    expect(
+      within(licence)
+        .getAllByRole('listitem')
+        .map((rung) => rung.textContent),
+    ).toEqual(['Learnerبتعلم', 'Licensedمعايا رخصة', 'Professionalمحترف']);
+  });
+
+  it("sets a section's scale to one of the new ones", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit section Untitled section' }));
+    await user.click(await screen.findByRole('radio', { name: /^Professional background/ }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        { url: '/sections/sks_perform_0', method: 'PATCH', body: { levels: 'BACKGROUND' } },
+      ]),
+    );
+  });
+
+  it("shows a section's ladder from the taxonomy's level scales", async () => {
+    tree = {
+      ...TAXONOMY,
+      levelScales: TAXONOMY.levelScales.map((scale) =>
+        scale.key === 'PRO'
+          ? {
+              ...scale,
+              levels: scale.levels.map((l, i) => ({
+                ...l,
+                label: { ...l.label, en: `Step ${i + 1}` },
+              })),
+            }
+          : scale,
+      ),
+    };
+    renderPage();
+
+    expect(
+      await screen.findByText(/Proficiency level: Step 1 · Step 2 · Step 3/),
+    ).toBeInTheDocument();
   });
 
   it('searches across groups and jumps to a result’s group', async () => {
