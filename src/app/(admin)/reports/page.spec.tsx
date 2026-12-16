@@ -75,6 +75,16 @@ const QUEUE: AdminReportView[] = [
     source: 'BLOCK',
     subject: { ...report({}).subject, title: 'Giza Studios' },
   }),
+  // The talent reported first, then blocked: the block matched the open
+  // report, raised it and filled in its block reason; it stays DIRECT.
+  report({
+    id: 'r-matched',
+    reason: 'FAKE_PROFILE',
+    priority: 'HIGH',
+    blockReason: 'HARASSMENT',
+    subjectId: 'pp-sphinx',
+    subject: { ...report({}).subject, title: 'Sphinx Media' },
+  }),
 ];
 
 function json(body: unknown, status = 200): Response {
@@ -122,6 +132,11 @@ describe('/reports', () => {
     expect(within(await rowOf('Delta Ads')).getByText('Direct report')).toBeInTheDocument();
     expect(within(await rowOf('Cairo Casting')).getByText('RUDE_ON_SET')).toBeInTheDocument();
     expect(within(await rowOf('Giza Studios')).getByText('No reason given')).toBeInTheDocument();
+
+    const matched = within(await rowOf('Sphinx Media'));
+    expect(matched.getByText('Direct report')).toBeInTheDocument();
+    expect(matched.getByText('Harassment or abuse')).toBeInTheDocument();
+    expect(within(await rowOf('Delta Ads')).queryByText('No reason given')).toBeNull();
   });
 
   it("shows a block report's source and reason in the drawer, with the producer's blocks", async () => {
@@ -141,7 +156,24 @@ describe('/reports', () => {
     );
   });
 
-  it('keeps a direct report free of block details', async () => {
+  it('shows the block reason on a direct report that a later block matched', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByText('Sphinx Media'));
+    const drawer = await screen.findByRole('dialog');
+
+    expect(within(drawer).getByTestId('report-source')).toHaveTextContent('Direct report');
+    expect(within(drawer).getByTestId('report-block-reason')).toHaveTextContent(
+      'Harassment or abuse',
+    );
+    expect(within(drawer).getByRole('link', { name: /Blocks of this producer/ })).toHaveAttribute(
+      'href',
+      '/talent-blocks?producerId=pp-sphinx',
+    );
+  });
+
+  it('shows no block details on a direct report that no block matched', async () => {
     const user = userEvent.setup();
     renderPage();
 

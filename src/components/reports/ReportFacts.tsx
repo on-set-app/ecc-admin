@@ -2,11 +2,16 @@ import { Descriptions, Tag, Typography } from 'antd';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { blockReasonText, producerBlocksPath, reportSourceLabel } from '@/lib/blocking';
+import {
+  blockReasonText,
+  hasBlockDetails,
+  producerBlocksPath,
+  reportSourceLabel,
+} from '@/lib/blocking';
 import { formatDateTime } from '@/lib/dates';
 import { enumLabel } from '@/lib/labels';
 import { userPath } from '@/lib/routes';
-import { ReportSources, type AdminReportView, type ReportSubjectType } from '@/shared';
+import type { AdminReportView, ReportSubjectType } from '@/shared';
 
 import { PRIORITY_COLORS, STATUS_COLORS } from './reportLook';
 
@@ -16,7 +21,6 @@ const PRODUCER_PROFILE: ReportSubjectType = 'PRODUCER_PROFILE';
 export function ReportFacts({ report }: { report: AdminReportView }) {
   const router = useRouter();
   const { reporter } = report;
-  const fromBlock = report.source === ReportSources.Block;
   return (
     <Descriptions size="small" column={1} title="Report">
       <Descriptions.Item label="Reporter">
@@ -46,7 +50,7 @@ export function ReportFacts({ report }: { report: AdminReportView }) {
       <Descriptions.Item label="Source">
         <span data-testid="report-source">{reportSourceLabel(report.source)}</span>
       </Descriptions.Item>
-      {fromBlock && (
+      {hasBlockDetails(report) && (
         <Descriptions.Item label="Block reason">
           <span data-testid="report-block-reason">{blockReasonText(report.blockReason)}</span>
           {report.subjectType === PRODUCER_PROFILE && (

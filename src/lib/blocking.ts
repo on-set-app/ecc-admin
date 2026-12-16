@@ -1,4 +1,4 @@
-import type { ReportSource } from '@/shared';
+import { ReportSources, type AdminReportView, type ReportSource } from '@/shared';
 import { BLOCK_REASON_META, blockReasonLabel } from '@/shared/taxonomy/block-reasons';
 
 import { enumLabel } from './labels';
@@ -29,6 +29,15 @@ export const REPORT_SOURCE_LABELS: Readonly<Record<ReportSource, string>> = {
 
 export function reportSourceLabel(source: string): string {
   return REPORT_SOURCE_LABELS[source as ReportSource] ?? enumLabel(source);
+}
+
+/**
+ * Whether a report carries a block's details. A block files a BLOCK report,
+ * or, when the talent already had an undecided report on the producer, fills
+ * in that report's blockReason and raises it, leaving it DIRECT.
+ */
+export function hasBlockDetails(report: Pick<AdminReportView, 'source' | 'blockReason'>): boolean {
+  return report.source === ReportSources.Block || report.blockReason !== null;
 }
 
 /** URL parameters of the talent-blocks list page (its filters and page). */

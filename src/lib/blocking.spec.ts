@@ -6,6 +6,7 @@ import { BlockReasonValues } from '@/shared/taxonomy/block-reasons';
 import {
   blockReasonOptions,
   blockReasonText,
+  hasBlockDetails,
   NO_BLOCK_REASON,
   producerBlocksPath,
   REPORT_SOURCE_LABELS,
@@ -46,6 +47,21 @@ describe('reportSourceLabel', () => {
 
   it('humanizes a source it does not know', () => {
     expect(reportSourceLabel('AUTO_FLAG')).toBe('Auto flag');
+  });
+});
+
+describe('hasBlockDetails', () => {
+  it('is true for a report a block filed, even one with no reason', () => {
+    expect(hasBlockDetails({ source: 'BLOCK', blockReason: 'HARASSMENT' })).toBe(true);
+    expect(hasBlockDetails({ source: 'BLOCK', blockReason: null })).toBe(true);
+  });
+
+  it('is true for a direct report a later block matched (the block fills its reason)', () => {
+    expect(hasBlockDetails({ source: 'DIRECT', blockReason: 'HARASSMENT' })).toBe(true);
+  });
+
+  it('is false for a direct report no block matched', () => {
+    expect(hasBlockDetails({ source: 'DIRECT', blockReason: null })).toBe(false);
   });
 });
 
