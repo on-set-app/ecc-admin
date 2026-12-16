@@ -18,6 +18,8 @@ FILES=(
   taxonomy/attributes.ts
   taxonomy/producer-account-groups.ts
   taxonomy/producer-account-types.ts
+  taxonomy/project-types.ts
+  taxonomy/project-type-seed.ts
   dto/common.ts
   dto/name.ts
   dto/auth.ts

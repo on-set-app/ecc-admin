@@ -8,6 +8,7 @@ import { CALENDAR_DATE_FMT } from '@/lib/dates';
 import { createQueryClient } from '@/lib/queryClient';
 import type { AdminProjectReviewView, ProjectView, RoleView } from '@/shared';
 import { PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED as SEED } from '@/shared/taxonomy/producer-account-types';
+import { PROJECT_TYPE_TAXONOMY_SEED as PROJECT_TYPES } from '@/shared/taxonomy/project-type-seed';
 
 import ProjectReviewPage from './page';
 
@@ -36,6 +37,7 @@ vi.mock('@/lib/sound', async (importOriginal) => ({
 
 const API = 'http://localhost:3000/v1/admin/projects/p1';
 const ACCOUNT_TYPES_API = 'http://localhost:3000/v1/admin/producer-account-types';
+const PROJECT_TYPES_API = 'http://localhost:3000/v1/admin/project-types';
 
 /** The calendar day the reviewer's browser shows for a timestamp, whatever its time zone. */
 const localDay = (iso: string) => format(new Date(iso), CALENDAR_DATE_FMT);
@@ -45,6 +47,7 @@ const PROJECT: ProjectView = {
   producerId: 'pp-nile',
   title: 'Crossroads',
   type: 'FILM',
+  typeKey: 'FILM',
   description: 'A feature shot in Cairo.',
   city: 'Cairo',
   governorate: 'Cairo',
@@ -156,6 +159,9 @@ function serve(view: AdminProjectReviewView, approve: () => Response) {
     const url = String(input);
     if ((init?.method ?? 'GET') === 'GET' && url === API) return json(view);
     if ((init?.method ?? 'GET') === 'GET' && url === ACCOUNT_TYPES_API) return json(SEED);
+    if ((init?.method ?? 'GET') === 'GET' && url === PROJECT_TYPES_API) {
+      return json({ ...PROJECT_TYPES, revision: 3 });
+    }
     if (init?.method === 'POST' && url === `${API}/approve`) return approve();
     return json({ title: 'Not found' }, 404);
   });
@@ -193,6 +199,27 @@ describe('/projects/[id]', () => {
         .getAllByTestId('talent-category')
         .map((t) => t.textContent),
     ).toEqual(['Fashion / Editorial Modeling', 'Modeling (any type)']);
+  });
+
+  it("names the project's type, and a type change since approval, from the type list", async () => {
+    serve(
+      {
+        ...review(),
+        project: { ...PROJECT, type: 'SHORT_FILM', typeKey: 'SHORT_FILM' },
+        review: {
+          edited: true,
+          lastApprovedAt: '2026-12-01T10:00:00.000Z',
+          changes: [{ field: 'typeKey', before: 'FILM', after: 'SHORT_FILM' }],
+        },
+      },
+      () => json({}),
+    );
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('project-type')).toHaveTextContent('Short film'));
+    const diff = within(screen.getByTestId('rereview-card'));
+    expect(diff.getByText('Type')).toBeInTheDocument();
+    expect(diff.getByTestId('review-before')).toHaveTextContent('Feature film');
   });
 
   it("shows the producer's entity type and business verification", async () => {

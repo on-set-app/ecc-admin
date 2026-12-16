@@ -28,4 +28,16 @@ describe('navItems', () => {
       item: { label: 'Producer types' },
     });
   });
+
+  it('lists Project types under Configure, after Producer types', () => {
+    const configure = NAV_GROUPS.find((g) => g.label === 'Configure')!;
+    const hrefs = configure.items.map((i) => i.href);
+    expect(hrefs.indexOf(ROUTES.PROJECT_TYPES)).toBe(
+      hrefs.indexOf(ROUTES.PRODUCER_ACCOUNT_TYPES) + 1,
+    );
+    expect(activeNav('/project-types')).toMatchObject({
+      group: 'Configure',
+      item: { label: 'Project types' },
+    });
+  });
 });

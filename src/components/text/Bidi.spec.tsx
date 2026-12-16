@@ -23,6 +23,7 @@ describe('Bidi', () => {
       target: 'Supporting — Mira · Crossroads',
       action: null,
       tag: null,
+      typeKey: null,
       subject: null,
     };
     const { container } = render(<ActivityRow item={item} />);

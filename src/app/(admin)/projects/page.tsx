@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { useAdminProjectsQuery } from '@/api/projects';
+import { ProjectTypeName } from '@/components/projects/ProjectTypeName';
 import { formatDateTime } from '@/lib/dates';
 import { errorText } from '@/lib/errors';
 import { enumLabel, enumOptions } from '@/lib/labels';
@@ -43,7 +44,13 @@ const columns: ColumnsType<AdminProjectListItem> = [
       </Space>
     ),
   },
-  { title: 'Type', dataIndex: 'type', key: 'type', width: 130, render: enumLabel },
+  {
+    title: 'Type',
+    dataIndex: 'typeKey',
+    key: 'type',
+    width: 130,
+    render: (typeKey: string) => <ProjectTypeName typeKey={typeKey} />,
+  },
   {
     title: 'Location',
     key: 'location',
