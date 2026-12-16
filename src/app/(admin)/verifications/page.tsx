@@ -10,17 +10,19 @@ import {
   Form,
   Input,
   Modal,
+  Pagination,
   Select,
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { format } from 'date-fns';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import {
@@ -29,14 +31,25 @@ import {
   useRejectVerificationMutation,
 } from '@/api/verifications';
 import { reasonRules } from '@/components/moderation/reasonRules';
+import {
+  approveInputFor,
+  decisionAvailability,
+  isFiledByProducer,
+  referenceNumberUse,
+  verificationDecisionErrorMessage,
+} from '@/components/verifications/decisions';
 import { DocumentViewer } from '@/components/verifications/DocumentViewer';
 import { evidenceLabel } from '@/components/verifications/evidence';
+import { groupByApplicant, groupRowSpans } from '@/components/verifications/grouping';
+import { ProducerCaseSummary, ProducerCaseTags } from '@/components/verifications/ProducerCase';
+import { formatTaxIdNumber } from '@/components/verifications/producerCaseFormat';
 import { formatCalendarDate, formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
 import { enumLabel, enumOptions } from '@/lib/labels';
 import { ALL_FILTER, readEnumParam, withParams } from '@/lib/urlFilters';
 import {
   isVerificationLinkKind,
+  VERIFICATION_REFERENCE_MAX_LENGTH,
   VerificationStatusValues,
   type AdminVerificationView,
   type ApproveVerificationInput,
@@ -46,6 +59,8 @@ import {
 
 const DEFAULT_STATUS: VerificationStatus = 'PENDING';
 const PATH = '/verifications';
+/** Pages hold whole applicants, so a producer's documents never split across pages. */
+const GROUPS_PER_PAGE = 20;
 const DATE_FMT = 'd MMM yyyy HH:mm';
 const STATUS_COLORS: Record<VerificationStatus, string> = {
   PENDING: 'processing',
@@ -58,11 +73,10 @@ function applicantLabel(v: AdminVerificationView): string {
   return v.profile?.displayName ?? v.applicant.fullName ?? v.applicant.phone ?? v.applicant.userId;
 }
 
-const ALREADY_DECIDED = 'This verification was already decided — the list is refreshed.';
-
-function errorMessage(e: unknown): string {
-  return isConflict(e) ? ALREADY_DECIDED : errorText(e);
-}
+const REFERENCE_HELP = {
+  public: "Licence / registry number as it should appear on the producer's public trust card.",
+  private: 'Kept on the record only — just licence kinds show it publicly.',
+} as const;
 
 function VerificationsQueue() {
   const params = useSearchParams();
@@ -71,13 +85,28 @@ function VerificationsQueue() {
     params.get('status') === ALL_FILTER
       ? undefined
       : (readEnumParam(params, 'status', VerificationStatusValues) ?? DEFAULT_STATUS);
-  const setStatus = (v: string) =>
+  const [page, setPage] = useState(1);
+  const setStatus = (v: string) => {
+    setPage(1);
     router.replace(withParams(PATH, params, { status: v === DEFAULT_STATUS ? undefined : v }));
+  };
   const [selected, setSelected] = useState<AdminVerificationView | null>(null);
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null);
   const [approveForm] = Form.useForm<ApproveVerificationInput>();
   const [rejectForm] = Form.useForm<RejectVerificationInput>();
   const list = useAdminVerificationsQuery(status);
+  // Round 4 set 2: one applicant's documents together (a producer's case is
+  // several documents judged as one), applicants oldest first.
+  const groups = useMemo(() => groupByApplicant(list.data ?? []), [list.data]);
+  const pageCount = Math.max(1, Math.ceil(groups.length / GROUPS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const pageGroups = groups.slice(
+    (currentPage - 1) * GROUPS_PER_PAGE,
+    currentPage * GROUPS_PER_PAGE,
+  );
+  const rowSpans = groupRowSpans(pageGroups);
+  // Personal-ID kinds take no reference number (the API refuses one).
+  const referenceUse = selected ? referenceNumberUse(selected.kind) : 'none';
   const approve = useApproveVerificationMutation();
   const reject = useRejectVerificationMutation();
   const submittingRef = useRef(false);
@@ -108,14 +137,26 @@ function VerificationsQueue() {
     {
       title: 'Applicant',
       key: 'applicant',
-      render: (_, v) => (
-        <Space orientation="vertical" size={0}>
-          <Typography.Text>{applicantLabel(v)}</Typography.Text>
-          <Typography.Text type="secondary" className="text-xs">
-            {enumLabel(v.applicant.role)} · {v.applicant.phone ?? 'no phone'}
-          </Typography.Text>
-        </Space>
-      ),
+      // One merged cell per applicant: the group's first row spans the rest.
+      onCell: (v) => ({ rowSpan: rowSpans.get(v.id) ?? 1 }),
+      render: (_, v) => {
+        const documents = rowSpans.get(v.id) ?? 1;
+        return (
+          <Space orientation="vertical" size={2}>
+            <Typography.Text>{applicantLabel(v)}</Typography.Text>
+            <Typography.Text type="secondary" className="text-xs">
+              {enumLabel(v.applicant.role)} · {v.applicant.phone ?? 'no phone'}
+              {documents > 1 && ` · ${documents} documents`}
+            </Typography.Text>
+            {v.profile?.kind === 'PRODUCER' && (
+              <ProducerCaseTags
+                entityType={v.profile.entityType}
+                summary={v.profile.verificationSummary}
+              />
+            )}
+          </Space>
+        );
+      },
     },
     { title: 'Kind', dataIndex: 'kind', key: 'kind', width: 190, render: enumLabel },
     {
@@ -150,8 +191,9 @@ function VerificationsQueue() {
     setSelected(null);
   };
 
-  // QA 2026-11-02: a 409 means another reviewer decided first. Close the
-  // dialog and drawer and refetch, instead of leaving the modal stuck.
+  // QA 2026-11-02: a 409 means the row moved on (another reviewer decided
+  // first, or Didit's result changed). Close the dialog and drawer and
+  // refetch, instead of leaving the modal stuck on a stale row.
   const onDecisionError = (e: unknown) => {
     if (!isConflict(e)) return;
     closeAll();
@@ -160,15 +202,15 @@ function VerificationsQueue() {
 
   const onApprove = () => {
     if (!selected) return;
-    const id = selected.id;
+    const { id, kind } = selected;
     return runDecision(
       () => approveForm.validateFields(),
-      (input) =>
+      (values) =>
         toast
-          .promise(approve.mutateAsync({ id, input: input.referenceNumber ? input : {} }), {
+          .promise(approve.mutateAsync({ id, input: approveInputFor(kind, values) }), {
             loading: 'Approving…',
             success: 'Verification approved',
-            error: errorMessage,
+            error: verificationDecisionErrorMessage,
           })
           .then(closeAll)
           .catch(onDecisionError),
@@ -185,7 +227,7 @@ function VerificationsQueue() {
           .promise(reject.mutateAsync({ id, input: { reason: input.reason.trim() } }), {
             loading: 'Rejecting…',
             success: 'Verification rejected — the applicant sees the reason',
-            error: errorMessage,
+            error: verificationDecisionErrorMessage,
           })
           .then(closeAll)
           .catch(onDecisionError),
@@ -209,7 +251,9 @@ function VerificationsQueue() {
           ]}
         />
       </div>
-      <Typography.Text type="secondary">Oldest first.</Typography.Text>
+      <Typography.Text type="secondary">
+        Oldest first. Each applicant&apos;s documents are grouped together.
+      </Typography.Text>
       {list.isError && (
         <Alert
           type="error"
@@ -221,12 +265,23 @@ function VerificationsQueue() {
       <Table<AdminVerificationView>
         rowKey="id"
         columns={columns}
-        dataSource={list.data ?? []}
+        dataSource={pageGroups.flatMap((g) => g.rows)}
         loading={list.isLoading}
-        pagination={{ pageSize: 20, showSizeChanger: false }}
+        pagination={false}
         size="middle"
         onRow={(v) => ({ onClick: () => setSelected(v), style: { cursor: 'pointer' } })}
       />
+      {groups.length > GROUPS_PER_PAGE && (
+        <Pagination
+          align="end"
+          current={currentPage}
+          pageSize={GROUPS_PER_PAGE}
+          total={groups.length}
+          showSizeChanger={false}
+          showTotal={(total) => `${total} applicants`}
+          onChange={setPage}
+        />
+      )}
 
       <Drawer
         title={selected ? `${enumLabel(selected.kind)} — ${applicantLabel(selected)}` : ''}
@@ -234,39 +289,12 @@ function VerificationsQueue() {
         onClose={closeAll}
         size="large"
         destroyOnHidden
-        extra={
-          selected?.status === 'PENDING' &&
-          selected.provider !== 'DIDIT' && (
-            <Space>
-              <Button danger icon={<CloseOutlined />} onClick={() => setDecision('reject')}>
-                Reject
-              </Button>
-              <Button
-                type="primary"
-                icon={<CheckOutlined />}
-                onClick={() => setDecision('approve')}
-              >
-                Approve
-              </Button>
-            </Space>
-          )
-        }
+        extra={selected && <DecisionButtons verification={selected} onDecide={setDecision} />}
       >
         {selected && (
           <Space orientation="vertical" size="large" className="w-full">
             <ApplicantProfile verification={selected} />
-            {selected.provider === 'DIDIT' && (
-              <Alert
-                type={selected.providerEnvironment === 'sandbox' ? 'warning' : 'info'}
-                showIcon
-                title={
-                  selected.providerEnvironment === 'sandbox'
-                    ? 'Didit sandbox — simulated result'
-                    : 'Didit camera verification'
-                }
-                description={`Provider status: ${selected.providerStatus ?? 'Pending'}. Review cases in the Didit console; results sync automatically. Sandbox approvals do not grant a verified identity badge.`}
-              />
-            )}
+            {selected.provider === 'DIDIT' && <DiditNotice verification={selected} />}
             <Descriptions size="small" column={1} title="Applicant">
               <Descriptions.Item label="Legal name">
                 {selected.applicant.fullName ?? '—'}
@@ -298,12 +326,37 @@ function VerificationsQueue() {
                   {selected.rejectionReason}
                 </Descriptions.Item>
               )}
+              {selected.taxIdNumber && (
+                <Descriptions.Item label="Tax registration no.">
+                  <Typography.Text copyable={{ text: selected.taxIdNumber }}>
+                    {formatTaxIdNumber(selected.taxIdNumber)}
+                  </Typography.Text>
+                </Descriptions.Item>
+              )}
               {selected.referenceNumber && (
                 <Descriptions.Item label="Reference #">
                   {selected.referenceNumber}
                 </Descriptions.Item>
               )}
             </Descriptions>
+            {selected.profile?.kind === 'PRODUCER' && (
+              <Descriptions
+                size="small"
+                column={1}
+                title="Business verification"
+                data-testid="producer-case"
+              >
+                <Descriptions.Item label="Entity">
+                  {enumLabel(selected.profile.entityType)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Whole case">
+                  <ProducerCaseSummary
+                    entityType={selected.profile.entityType}
+                    summary={selected.profile.verificationSummary}
+                  />
+                </Descriptions.Item>
+              </Descriptions>
+            )}
             <div>
               <Typography.Title level={5}>
                 {isVerificationLinkKind(selected.kind) ? 'Link' : 'Document'}
@@ -330,14 +383,23 @@ function VerificationsQueue() {
         destroyOnHidden
       >
         <Form form={approveForm} layout="vertical" preserve={false}>
-          <Form.Item
-            name="referenceNumber"
-            label="Reference number (optional)"
-            extra="Licence / registry number as it should appear on the profile."
-            rules={[{ max: 120 }]}
-          >
-            <Input />
-          </Form.Item>
+          {referenceUse === 'none' ? (
+            selected && (
+              <Typography.Paragraph type="secondary" className="!mb-0">
+                {enumLabel(selected.kind)} is a personal ID: its number is never recorded, so there
+                is no reference number to enter.
+              </Typography.Paragraph>
+            )
+          ) : (
+            <Form.Item
+              name="referenceNumber"
+              label="Reference number (optional)"
+              extra={REFERENCE_HELP[referenceUse]}
+              rules={[{ max: VERIFICATION_REFERENCE_MAX_LENGTH }]}
+            >
+              <Input maxLength={VERIFICATION_REFERENCE_MAX_LENGTH} />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
 
@@ -361,6 +423,80 @@ function VerificationsQueue() {
         </Form>
       </Modal>
     </Space>
+  );
+}
+
+/**
+ * Approve / Reject, exactly as the API allows them (see decisions.ts): a
+ * producer's Didit row can be rejected at once but approved only after a live
+ * pass, so Approve stays visible and disabled until then.
+ */
+function DecisionButtons({
+  verification,
+  onDecide,
+}: {
+  verification: AdminVerificationView;
+  onDecide: (decision: 'approve' | 'reject') => void;
+}) {
+  const allowed = decisionAvailability(verification);
+  if (!allowed.show) return null;
+  const approveButton = (
+    <Button
+      type="primary"
+      icon={<CheckOutlined />}
+      disabled={!allowed.canApprove}
+      onClick={() => onDecide('approve')}
+    >
+      Approve
+    </Button>
+  );
+  return (
+    <Space>
+      <Button
+        danger
+        icon={<CloseOutlined />}
+        disabled={!allowed.canReject}
+        onClick={() => onDecide('reject')}
+      >
+        Reject
+      </Button>
+      {allowed.approveBlockedReason ? (
+        <Tooltip title={allowed.approveBlockedReason}>{approveButton}</Tooltip>
+      ) : (
+        approveButton
+      )}
+    </Space>
+  );
+}
+
+/** What a Didit row means for this reviewer: talents' checks decide themselves, producers' wait. */
+function DiditNotice({ verification }: { verification: AdminVerificationView }) {
+  const providerStatus = `Didit status: ${verification.providerStatus ?? 'Pending'}.`;
+  if (!isFiledByProducer(verification)) {
+    const sandbox = verification.providerEnvironment === 'sandbox';
+    return (
+      <Alert
+        type={sandbox ? 'warning' : 'info'}
+        showIcon
+        title={sandbox ? 'Didit sandbox — simulated result' : 'Didit camera verification'}
+        description={`${providerStatus} Review cases in the Didit console; results sync automatically. Sandbox approvals do not grant a verified identity badge.`}
+      />
+    );
+  }
+  const live = verification.providerEnvironment === 'live';
+  const { approveBlockedReason } = decisionAvailability(verification);
+  const guidance =
+    verification.status !== 'PENDING'
+      ? ''
+      : (approveBlockedReason ??
+        'Didit has passed this check live: compare it with the profile, then approve or reject.');
+  return (
+    <Alert
+      type={live ? 'info' : 'warning'}
+      showIcon
+      title={live ? "Producer's Didit identity check" : 'Didit sandbox — cannot verify a producer'}
+      description={`${providerStatus} For a producer a Didit pass is evidence for your review, not the decision. ${guidance}`.trim()}
+    />
   );
 }
 

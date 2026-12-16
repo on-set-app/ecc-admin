@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { DIALECT_LABELS, dialectLabel, enumLabel, enumOptions, humanizeEnum } from './labels';
-import { DialectValues } from '@/shared';
+import {
+  DIALECT_LABELS,
+  dialectLabel,
+  ENUM_LABELS,
+  enumLabel,
+  enumOptions,
+  humanizeEnum,
+} from './labels';
+import { DialectValues, VerificationKindValues } from '@/shared';
 
 describe('enumLabel', () => {
   it('humanizes a plain enum value', () => {
@@ -13,6 +20,14 @@ describe('enumLabel', () => {
     expect(enumLabel('NATIONAL_ID')).toBe('National ID');
     expect(enumLabel('PORTFOLIO_URL')).toBe('Portfolio link');
     expect(enumLabel('OFF_PLATFORM_CONTACT')).toBe('Off-platform contact');
+  });
+
+  it('labels every verification kind explicitly, including the round 4 set 2 ones', () => {
+    for (const kind of VerificationKindValues) expect(ENUM_LABELS[kind]).toBeDefined();
+    expect(enumLabel('TAX_ID')).toBe('Tax ID');
+    expect(enumLabel('REPRESENTATIVE_ID')).toBe("Representative's ID");
+    expect(enumLabel('BUSINESS_LICENSE')).toBe('Business licence');
+    expect(enumLabel('AGENCY_CREDENTIALS')).toBe('Agency credentials');
   });
 
   it('renders a dash for a missing value', () => {
