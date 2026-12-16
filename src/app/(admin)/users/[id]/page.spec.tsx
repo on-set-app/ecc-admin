@@ -1,9 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
 import type { AdminUserDetail } from '@/shared';
+import { PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED as SEED } from '@/shared/taxonomy/producer-account-types';
 
 import UserDetailPage from './page';
 
@@ -16,6 +17,7 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 const API = 'http://localhost:3000/v1/admin/users/u-mona';
+const ACCOUNT_TYPES_API = 'http://localhost:3000/v1/admin/producer-account-types';
 
 const NO_HIDE = { hiddenAt: null, hiddenReason: null, hiddenBy: null };
 
@@ -66,6 +68,38 @@ const TALENT_DETAIL: AdminUserDetail = {
   },
 };
 
+const PRODUCER_DETAIL: AdminUserDetail = {
+  ...TALENT_DETAIL,
+  user: { ...TALENT_DETAIL.user, role: 'PRODUCER', fullName: 'Omar Said' },
+  talentProfile: null,
+  producerProfile: {
+    id: 'pp-nile',
+    companyName: 'Nile Films',
+    companyType: 'production_company',
+    city: 'Cairo',
+    governorate: 'Cairo',
+    verified: true,
+    canSearchTalent: true,
+    firstProjectApprovedAt: null,
+    ratingAvg: null,
+    ratingCount: 0,
+    entityType: 'COMPANY',
+    verificationSummary: {
+      state: 'APPROVED',
+      approvedAt: '2026-11-10T00:00:00.000Z',
+      expiresAt: '2027-11-10T00:00:00.000Z',
+      missingKinds: [],
+    },
+    ...NO_HIDE,
+    accountGroup: 'PRODUCTION_COMPANY',
+    accountTypeKey: 'MEDIA_PRODUCTION_HOUSE',
+    contactName: 'Omar Said',
+    jobTitle: 'Head of production',
+    about: 'Short films and ads.',
+    socialLinks: [{ platform: 'LINKEDIN', url: 'https://www.linkedin.com/company/nile-films' }],
+  },
+};
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -76,10 +110,16 @@ function json(body: unknown, status = 200): Response {
 const fetchMock = vi.fn<typeof fetch>();
 
 function serve(detail: AdminUserDetail) {
-  fetchMock.mockImplementation(async (input) =>
-    String(input) === API ? json(detail) : json({ title: 'Not found' }, 404),
-  );
+  fetchMock.mockImplementation(async (input) => {
+    const url = String(input);
+    if (url === API) return json(detail);
+    if (url === ACCOUNT_TYPES_API) return json(SEED);
+    return json({ title: 'Not found' }, 404);
+  });
 }
+
+const accountTypeReads = () =>
+  fetchMock.mock.calls.filter(([input]) => String(input) === ACCOUNT_TYPES_API).length;
 
 function renderPage() {
   render(
@@ -107,5 +147,30 @@ describe('/users/[id]', () => {
       'Voice acting',
       'Modeling (any type)',
     ]);
+    // A talent has no producer account to label.
+    expect(accountTypeReads()).toBe(0);
+  });
+
+  it("shows a producer's account, contact person, about, links and business verification", async () => {
+    serve(PRODUCER_DETAIL);
+    renderPage();
+
+    const card = await screen.findByTestId('profile-card');
+    // The type's label comes from the admin list ("Media Production House").
+    await waitFor(() =>
+      expect(within(card).getByTestId('producer-account-type')).toHaveTextContent(
+        'Production company · Media Production House',
+      ),
+    );
+    expect(within(card).getByText('Head of production')).toBeInTheDocument();
+    expect(within(card).getByTestId('producer-about')).toHaveTextContent('Short films and ads.');
+    expect(within(card).getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/company/nile-films',
+    );
+    const entity = within(card).getByText('Entity').closest('.ant-descriptions-item-label')!;
+    expect(entity.nextElementSibling).toHaveTextContent('Company');
+    expect(within(card).getByTestId('producer-case-summary')).toHaveTextContent('Approved');
+    expect(accountTypeReads()).toBe(1);
   });
 });

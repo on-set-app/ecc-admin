@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CALENDAR_DATE_FMT } from '@/lib/dates';
 import { createQueryClient } from '@/lib/queryClient';
 import type { AdminProjectReviewView, ProjectView, RoleView } from '@/shared';
+import { PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED as SEED } from '@/shared/taxonomy/producer-account-types';
 
 import ProjectReviewPage from './page';
 
@@ -34,6 +35,7 @@ vi.mock('@/lib/sound', async (importOriginal) => ({
 }));
 
 const API = 'http://localhost:3000/v1/admin/projects/p1';
+const ACCOUNT_TYPES_API = 'http://localhost:3000/v1/admin/producer-account-types';
 
 /** The calendar day the reviewer's browser shows for a timestamp, whatever its time zone. */
 const localDay = (iso: string) => format(new Date(iso), CALENDAR_DATE_FMT);
@@ -153,6 +155,7 @@ function serve(view: AdminProjectReviewView, approve: () => Response) {
   fetchMock.mockImplementation(async (input, init) => {
     const url = String(input);
     if ((init?.method ?? 'GET') === 'GET' && url === API) return json(view);
+    if ((init?.method ?? 'GET') === 'GET' && url === ACCOUNT_TYPES_API) return json(SEED);
     if (init?.method === 'POST' && url === `${API}/approve`) return approve();
     return json({ title: 'Not found' }, 404);
   });
@@ -214,6 +217,31 @@ describe('/projects/[id]', () => {
     // Never live and not approved: the first publish will be refused.
     expect(screen.getByTestId('verification-gate')).toHaveTextContent(
       "Producer's business verification: Rejected",
+    );
+  });
+
+  it("shows the producer's account type, contact person, about and links", async () => {
+    serve(
+      review({
+        about: 'Short films and ads.',
+        socialLinks: [{ platform: 'LINKEDIN', url: 'https://www.linkedin.com/company/nile-films' }],
+      }),
+      () => json({}),
+    );
+    renderPage();
+
+    const card = await screen.findByTestId('producer-card');
+    // The type's label comes from the admin list ("Media Production House").
+    await waitFor(() =>
+      expect(within(card).getByTestId('producer-account-type')).toHaveTextContent(
+        'Production company · Media Production House',
+      ),
+    );
+    expect(within(card).getByText('Head of production')).toBeInTheDocument();
+    expect(within(card).getByTestId('producer-about')).toHaveTextContent('Short films and ads.');
+    expect(within(card).getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/company/nile-films',
     );
   });
 
