@@ -13,11 +13,24 @@ const producer: AdminProjectReviewView['producer'] = {
   governorate: 'Cairo',
   verified: false,
   verificationStatus: null,
+  entityType: 'COMPANY',
+  verificationSummary: {
+    state: 'NOT_SUBMITTED',
+    approvedAt: null,
+    expiresAt: null,
+    missingKinds: ['COMMERCIAL_REGISTRY', 'TAX_ID', 'REPRESENTATIVE_ID'],
+  },
   fullName: null,
   phone: null,
   accountCreatedAt: '2026-08-19T00:00:00.000Z',
   accountAgeDays: 2,
   projectCounts: { total: 3, published: 0, rejected: 2, pendingReview: 1 },
+  accountGroup: 'PRODUCTION_COMPANY',
+  accountTypeKey: 'MEDIA_PRODUCTION_HOUSE',
+  contactName: null,
+  jobTitle: null,
+  about: null,
+  socialLinks: [],
 };
 
 describe('<SignalsCard>', () => {

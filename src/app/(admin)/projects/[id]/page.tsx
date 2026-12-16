@@ -32,13 +32,17 @@ import {
   useInvalidateProject,
   useRejectProjectMutation,
 } from '@/api/projects';
+import { TalentCategoryTags } from '@/components/categories/TalentCategoryTags';
 import { reasonRules } from '@/components/moderation/reasonRules';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
+import { ProducerCard } from '@/components/projects/ProducerCard';
 import { ReReviewCard } from '@/components/projects/ReReviewCard';
 import { SignalsCard } from '@/components/projects/SignalsCard';
+import { roleCategories } from '@/lib/categories';
 import { formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
 import { enumLabel } from '@/lib/labels';
+import { PROJECT_ALREADY_DECIDED_COPY, projectApproveErrorMessage } from '@/lib/projectErrors';
 import { formatRoleLook } from '@/lib/roleLook';
 import { formatShoot } from '@/lib/shoot';
 import type { RejectProjectInput, RoleView } from '@/shared';
@@ -49,7 +53,12 @@ const REJECT_REASON_MAX = 500;
 
 const roleColumns: ColumnsType<RoleView> = [
   { title: 'Role', dataIndex: 'title', key: 'title' },
-  { title: 'Category', dataIndex: 'category', key: 'category', width: 140, render: enumLabel },
+  {
+    title: 'Categories',
+    key: 'categories',
+    width: 200,
+    render: (_, r) => <TalentCategoryTags values={roleCategories(r)} />,
+  },
   { title: 'Headcount', dataIndex: 'headcount', key: 'headcount', width: 100 },
   {
     title: 'Age',
@@ -81,10 +90,10 @@ function fmtDate(value: string | null | undefined): string {
   return value ? format(new Date(value), DATE_FMT) : '—';
 }
 
-const ALREADY_DECIDED = 'This project is no longer pending review — another decision landed first.';
-
-function errorMessage(e: unknown): string {
-  return isConflict(e) ? ALREADY_DECIDED : errorText(e);
+// Reject has one 409: another decision landed first. Approve has more — see
+// projectApproveErrorMessage.
+function rejectErrorMessage(e: unknown): string {
+  return isConflict(e) ? PROJECT_ALREADY_DECIDED_COPY : errorText(e);
 }
 
 export default function ProjectReviewPage() {
@@ -113,15 +122,23 @@ export default function ProjectReviewPage() {
 
   const { project, producer, signals, review: reReview, hidden, moderator } = review.data;
   const pending = project.status === 'PENDING_REVIEW';
+  // Round 4 set 2: a first publish waits for the producer's business
+  // verification (409 PRODUCER_VERIFICATION_REQUIRED otherwise). Re-approving
+  // a project that was live before is never gated.
+  const verificationGate =
+    pending &&
+    project.firstPublishedAt === null &&
+    producer.verificationSummary.state !== 'APPROVED';
 
-  // QA 2026-11-02: on a 409 (someone else decided first) refresh the page so
-  // it shows the decision that landed, instead of a stale pending view.
+  // QA 2026-11-02: on a 409 (someone else decided first, or the producer is
+  // not verified yet) refresh the page so it shows the current state, instead
+  // of a stale pending view.
   const onApprove = () =>
     toast
       .promise(approve.mutateAsync(project.id), {
         loading: 'Approving…',
         success: 'Project published — the producer is notified',
-        error: errorMessage,
+        error: projectApproveErrorMessage,
       })
       .then(() => router.push('/projects'))
       .catch((e: unknown) => {
@@ -145,7 +162,7 @@ export default function ProjectReviewPage() {
         .promise(reject.mutateAsync({ id: project.id, input: { reason: input.reason.trim() } }), {
           loading: 'Rejecting…',
           success: 'Project rejected — the producer is notified with the reason',
-          error: errorMessage,
+          error: rejectErrorMessage,
         })
         .then(() => {
           setRejectOpen(false);
@@ -230,6 +247,21 @@ export default function ProjectReviewPage() {
       )}
       {reReview.edited && <ReReviewCard review={reReview} />}
 
+      {verificationGate && (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="verification-gate"
+          title={`Producer's business verification: ${enumLabel(producer.verificationSummary.state)}`}
+          description={
+            <>
+              This project has never been live, so it can be approved only once the producer&apos;s
+              documents are approved. <Link href="/verifications">Open the verification queue</Link>
+            </>
+          }
+        />
+      )}
+
       {project.status === 'REJECTED' && project.rejectionReason && (
         <Alert type="warning" showIcon title="Rejected" description={project.rejectionReason} />
       )}
@@ -280,41 +312,7 @@ export default function ProjectReviewPage() {
         <Col xs={24} lg={8}>
           <Space orientation="vertical" size="middle" className="w-full">
             <SignalsCard signals={signals} producer={producer} />
-            <Card title="Producer" size="small" data-testid="producer-card">
-              <Descriptions size="small" column={1}>
-                <Descriptions.Item label="Company">{producer.companyName}</Descriptions.Item>
-                <Descriptions.Item label="Type">
-                  {enumLabel(producer.companyType)}
-                </Descriptions.Item>
-                <Descriptions.Item label="Location">
-                  {producer.city}, {producer.governorate}
-                </Descriptions.Item>
-                <Descriptions.Item label="Verified">
-                  {producer.verified ? (
-                    <Tag color="success">Yes</Tag>
-                  ) : (
-                    <Tag color="warning">No</Tag>
-                  )}
-                  {producer.verificationStatus && (
-                    <Typography.Text type="secondary">
-                      {' '}
-                      ({enumLabel(producer.verificationStatus)})
-                    </Typography.Text>
-                  )}
-                </Descriptions.Item>
-                <Descriptions.Item label="Account">
-                  {producer.fullName ?? '—'} · {producer.phone ?? 'no phone'}
-                </Descriptions.Item>
-                <Descriptions.Item label="Since">
-                  {fmtDate(producer.accountCreatedAt)} ({producer.accountAgeDays}d)
-                </Descriptions.Item>
-                <Descriptions.Item label="Projects">
-                  {producer.projectCounts.total} total · {producer.projectCounts.published}{' '}
-                  published · {producer.projectCounts.rejected} rejected ·{' '}
-                  {producer.projectCounts.pendingReview} pending
-                </Descriptions.Item>
-              </Descriptions>
-            </Card>
+            <ProducerCard producer={producer} />
           </Space>
         </Col>
       </Row>

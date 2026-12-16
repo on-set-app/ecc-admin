@@ -27,6 +27,9 @@ import {
 } from '@/api/reports';
 import { HIDE_EFFECT_COPY, VisibilityControls } from '@/components/moderation/VisibilityControls';
 import { reasonRules } from '@/components/moderation/reasonRules';
+import { ReportFacts } from '@/components/reports/ReportFacts';
+import { PRIORITY_COLORS, STATUS_COLORS } from '@/components/reports/reportLook';
+import { ReportSourceCell } from '@/components/reports/ReportSourceCell';
 import { formatDateTime } from '@/lib/dates';
 import { errorText } from '@/lib/errors';
 import { enumLabel, enumOptions } from '@/lib/labels';
@@ -52,17 +55,6 @@ import {
 
 const PATH = '/reports';
 const DEFAULT_STATUS: ReportStatus = 'OPEN';
-const PRIORITY_COLORS: Record<ReportPriority, string> = {
-  NORMAL: 'default',
-  HIGH: 'warning',
-  URGENT: 'error',
-};
-const STATUS_COLORS: Record<ReportStatus, string> = {
-  OPEN: 'processing',
-  REVIEWING: 'gold',
-  RESOLVED: 'success',
-  DISMISSED: 'default',
-};
 const ACTION_LABELS: Record<ReportResolutionAction, string> = {
   DISMISS: 'Dismiss — no action',
   RESOLVE_WARN: 'Resolve — warn the subject',
@@ -110,6 +102,13 @@ function ReportsQueue() {
       render: (p: ReportPriority) => <Tag color={PRIORITY_COLORS[p]}>{enumLabel(p)}</Tag>,
     },
     { title: 'Reason', dataIndex: 'reason', key: 'reason', width: 190, render: enumLabel },
+    // Round 4 set 3: a block can file the report; it carries the block's reason.
+    {
+      title: 'Source',
+      key: 'source',
+      width: 190,
+      render: (_, r) => <ReportSourceCell report={r} />,
+    },
     {
       title: 'Subject',
       key: 'subject',
@@ -344,57 +343,7 @@ function ReportsQueue() {
                 </Typography.Paragraph>
               </Descriptions.Item>
             </Descriptions>
-            <Descriptions size="small" column={1} title="Report">
-              <Descriptions.Item label="Reporter">
-                {selected.reporter ? (
-                  <Typography.Link
-                    onClick={() => router.push(`/users/${selected.reporter?.userId}`)}
-                  >
-                    {selected.reporter.displayName ?? selected.reporter.userId}
-                  </Typography.Link>
-                ) : (
-                  '—'
-                )}
-                {selected.reporter && (
-                  <Typography.Text type="secondary">
-                    {' '}
-                    · {enumLabel(selected.reporter.role)}
-                    {selected.reporter.phone ? ` · ${selected.reporter.phone}` : ''}
-                  </Typography.Text>
-                )}
-              </Descriptions.Item>
-              <Descriptions.Item label="Priority">
-                <Tag color={PRIORITY_COLORS[selected.priority]}>{enumLabel(selected.priority)}</Tag>
-                {selected.flagged && <Tag color="error">flagged</Tag>}
-              </Descriptions.Item>
-              <Descriptions.Item label="Status">
-                <Tag color={STATUS_COLORS[selected.status]}>{enumLabel(selected.status)}</Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="Reason">{enumLabel(selected.reason)}</Descriptions.Item>
-              <Descriptions.Item label="Reporter notes">
-                <Typography.Paragraph style={{ whiteSpace: 'pre-wrap' }} className="!mb-0">
-                  {selected.notes ?? '—'}
-                </Typography.Paragraph>
-              </Descriptions.Item>
-              <Descriptions.Item label="Filed">
-                {formatDateTime(selected.createdAt)}
-              </Descriptions.Item>
-              {selected.resolvedAt && (
-                <Descriptions.Item label="Resolved">
-                  {formatDateTime(selected.resolvedAt)}
-                </Descriptions.Item>
-              )}
-              {selected.resolutionNote && (
-                <Descriptions.Item label="Resolution note">
-                  {selected.resolutionNote}
-                </Descriptions.Item>
-              )}
-              <Descriptions.Item label="Subject id">
-                <Typography.Text copyable className="text-xs">
-                  {selected.subjectId}
-                </Typography.Text>
-              </Descriptions.Item>
-            </Descriptions>
+            <ReportFacts report={selected} />
           </Space>
         )}
       </Drawer>

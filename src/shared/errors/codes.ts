@@ -17,6 +17,11 @@ export const ErrorCodes = {
   // The code was right but no account uses this email and the request had no
   // signup block (name + consent). The code stays usable for the retry.
   SIGNUP_REQUIRED: "SIGNUP_REQUIRED",
+  // Round 4 (A1): the code was right and the request had a signup block, but
+  // the email already has a finished account; params.role ("TALENT" |
+  // "PRODUCER") is that account's role. The code stays usable, so the app can
+  // sign in with it.
+  ACCOUNT_EXISTS: "ACCOUNT_EXISTS",
   // PUT /me/phone: the number is already on another account.
   PHONE_IN_USE: "PHONE_IN_USE",
   REFRESH_TOKEN_INVALID: "REFRESH_TOKEN_INVALID",
@@ -123,6 +128,12 @@ export const ErrorCodes = {
   VERIFICATION_KIND_NOT_ALLOWED: "VERIFICATION_KIND_NOT_ALLOWED",
   VERIFICATION_DOCUMENT_MISMATCH: "VERIFICATION_DOCUMENT_MISMATCH",
   VERIFICATION_DOCUMENT_GONE: "VERIFICATION_DOCUMENT_GONE",
+  // Round 4 set 2: a producer re-filed a required document whose approval
+  // still counts — before the renewal window (the last 30 days of the
+  // approval) opens, or after it was already renewed inside it. params:
+  // kind, renewableFrom (ISO when the window opens later; null when there is
+  // no approval to renew yet or the window is already open).
+  VERIFICATION_ALREADY_APPROVED: "VERIFICATION_ALREADY_APPROVED",
 
   // Trust (ON-SET Phase 6)
   BOOKING_ATTESTATION_NOT_ALLOWED: "BOOKING_ATTESTATION_NOT_ALLOWED",
@@ -134,6 +145,11 @@ export const ErrorCodes = {
   PROJECT_REQUIRES_ROLE: "PROJECT_REQUIRES_ROLE",
   PROJECT_NOT_VISIBLE: "PROJECT_NOT_VISIBLE",
   PRODUCER_NOT_VERIFIED: "PRODUCER_NOT_VERIFIED",
+  // Round 4 set 2: an admin tried to put a project live for the first time
+  // while its producer's verification is not APPROVED. 409, params.state is
+  // the producer's ProducerVerificationState. Re-approving a project that was
+  // already live is never refused with this.
+  PRODUCER_VERIFICATION_REQUIRED: "PRODUCER_VERIFICATION_REQUIRED",
   PRODUCER_PROFILE_REQUIRED: "PRODUCER_PROFILE_REQUIRED",
   ROLE_NOT_EDITABLE: "ROLE_NOT_EDITABLE",
   ROLE_NOT_DELETABLE: "ROLE_NOT_DELETABLE",
@@ -148,10 +164,13 @@ export const ErrorCodes = {
   PROJECT_CITY_INVALID: "PROJECT_CITY_INVALID",
   // An ADULT role cannot target anyone under 18.
   ROLE_AGE_BELOW_ADULT: "ROLE_AGE_BELOW_ADULT",
-  // A schedule date (shoot day, apply deadline) set in the past.
+  // A shoot date set in the past. (The apply deadline has its own codes since
+  // round 4 — PROJECT_APPLY_DEADLINE_*.)
   PROJECT_DATE_IN_PAST: "PROJECT_DATE_IN_PAST",
 
-  // Apply deadlines (ON-SET Phase 7)
+  // Apply deadlines (ON-SET Phase 7). PROJECT_DEADLINE_PASSED is no longer
+  // thrown — round 4 (G) replaced it with PROJECT_APPLY_DEADLINE_PAST — and
+  // stays listed for builds that still map it.
   PROJECT_DEADLINE_PASSED: "PROJECT_DEADLINE_PASSED",
   PROJECT_NOTHING_TO_REOPEN: "PROJECT_NOTHING_TO_REOPEN",
 
@@ -160,6 +179,13 @@ export const ErrorCodes = {
   // Production round 2 (decision 6): city + governorate, same rule — a draft
   // opens without them, submit refuses a project missing either.
   PROJECT_LOCATION_REQUIRED: "PROJECT_LOCATION_REQUIRED",
+  // Production round 4 (G): the apply deadline, same rule again — required at
+  // submit (and a live project cannot clear it). PAST: its Cairo day is before
+  // today. AFTER_SHOOT: its Cairo day is after the shoot-start day. Checked on
+  // create when sent, on update only when the deadline or shoot start moves.
+  PROJECT_APPLY_DEADLINE_REQUIRED: "PROJECT_APPLY_DEADLINE_REQUIRED",
+  PROJECT_APPLY_DEADLINE_PAST: "PROJECT_APPLY_DEADLINE_PAST",
+  PROJECT_APPLY_DEADLINE_AFTER_SHOOT: "PROJECT_APPLY_DEADLINE_AFTER_SHOOT",
 
   // Project close (ON-SET Phase 9). Close is refused, never destructive:
   // an ISSUED or ACCEPTED booking is work someone is counting on.
@@ -172,6 +198,16 @@ export const ErrorCodes = {
 
   // Company logo (ON-SET Phase 9) — same key discipline as the cover.
   PRODUCER_LOGO_KEY_INVALID: "PRODUCER_LOGO_KEY_INVALID",
+
+  // Round 4 set 3: admin-managed producer account types. A label clashes
+  // with a live type, or a new type's key with an archived one
+  // (params.existingTypeId); a reorder
+  // list is not exactly the group's types; a profile's accountTypeKey is
+  // unknown, archived or outside its group (params.accountTypeKey,
+  // params.accountGroup).
+  PRODUCER_ACCOUNT_TYPE_DUPLICATE: "PRODUCER_ACCOUNT_TYPE_DUPLICATE",
+  PRODUCER_ACCOUNT_TYPE_STALE_ORDER: "PRODUCER_ACCOUNT_TYPE_STALE_ORDER",
+  PRODUCER_ACCOUNT_TYPE_INVALID: "PRODUCER_ACCOUNT_TYPE_INVALID",
 
   // Admin back-office auth. One generic credentials error on purpose — the
   // response never says which half was wrong. ADMIN_AUTH_REQUIRED is what the

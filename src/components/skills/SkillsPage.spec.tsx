@@ -201,9 +201,10 @@ describe('<SkillsPage>', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: '1 skill matches “dubbing”' }),
     ).toBeInTheDocument();
+    // Round 4 set 3 brought voice acting back: the seed's voice skills are live again.
     const row = screen.getByText('Dubbing').closest('tr')!;
-    expect(within(row).getByText('Archived')).toBeInTheDocument();
-    expect(within(row).getByRole('button', { name: 'Restore Dubbing' })).toBeInTheDocument();
+    expect(within(row).queryByText('Archived')).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Archive Dubbing' })).toBeInTheDocument();
 
     await user.click(within(row).getByRole('button', { name: 'Voice & languages › Voice skills' }));
     expect(
