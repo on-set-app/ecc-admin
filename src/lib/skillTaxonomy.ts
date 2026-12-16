@@ -22,6 +22,8 @@ import { SKILL_LEVELS, type SkillLevelScale } from '@/shared/taxonomy/skills';
 export const LEVEL_SCALE_LABELS: Readonly<Record<SkillLevelScale, string>> = {
   LANG: 'Language level',
   PRO: 'Proficiency level',
+  BACKGROUND: 'Professional background',
+  LICENCE: 'Driving licence',
 };
 
 export const AUDIENCE_LABELS = {

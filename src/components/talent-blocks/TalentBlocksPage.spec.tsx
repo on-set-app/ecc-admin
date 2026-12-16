@@ -46,6 +46,9 @@ const block = (overrides: Partial<AdminTalentBlockRow>): AdminTalentBlockRow => 
   producer: NILE,
   reason: null,
   note: null,
+  // A block from before the cascade counts and report link were kept.
+  cascade: null,
+  reportId: null,
   createdAt: AT,
   updatedAt: AT,
   ...overrides,

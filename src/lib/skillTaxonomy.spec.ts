@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/lib/api';
-import type { SkillTaxonomyView } from '@/shared/taxonomy/skill-taxonomy';
+import { SKILL_LEVEL_SCALES, type SkillTaxonomyView } from '@/shared/taxonomy/skill-taxonomy';
 
 import {
   addedId,
@@ -33,6 +33,7 @@ const skill = (id: string, value: string, en: string, archived = false) => ({
 
 const TAXONOMY: SkillTaxonomyView = {
   revision: 3,
+  levelScales: [...SKILL_LEVEL_SCALES],
   groups: [
     {
       id: 'g1',

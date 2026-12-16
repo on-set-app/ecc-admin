@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api';
 import { createQueryClient } from '@/lib/queryClient';
 import { setSession } from '@/stores/session';
-import type { SkillTaxonomyView } from '@/shared/taxonomy/skill-taxonomy';
+import { SKILL_LEVEL_SCALES, type SkillTaxonomyView } from '@/shared/taxonomy/skill-taxonomy';
 
 import {
   isStaleTaxonomyError,
@@ -28,7 +28,11 @@ const PAIR = {
   user: { id: 'adm-1', role: 'ADMIN' as const, roleConfirmed: true, locale: 'en' },
 };
 
-const taxonomy = (revision: number): SkillTaxonomyView => ({ revision, groups: [] });
+const taxonomy = (revision: number): SkillTaxonomyView => ({
+  revision,
+  groups: [],
+  levelScales: [...SKILL_LEVEL_SCALES],
+});
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

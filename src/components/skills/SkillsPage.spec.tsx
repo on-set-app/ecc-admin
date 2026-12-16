@@ -67,6 +67,7 @@ function renderPage(): QueryClient {
 function reordered(url: string, ids: string[]): SkillTaxonomyView {
   const sectionId = decodeURIComponent(url.split('/sections/')[1].split('/')[0]);
   return {
+    ...TAXONOMY,
     revision: TAXONOMY.revision + 1,
     groups: TAXONOMY.groups.map((group) => ({
       ...group,
