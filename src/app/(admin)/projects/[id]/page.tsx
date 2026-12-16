@@ -36,9 +36,11 @@ import { reasonRules } from '@/components/moderation/reasonRules';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
 import { ReReviewCard } from '@/components/projects/ReReviewCard';
 import { SignalsCard } from '@/components/projects/SignalsCard';
+import { ProducerCaseSummary } from '@/components/verifications/ProducerCase';
 import { formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
 import { enumLabel } from '@/lib/labels';
+import { PROJECT_ALREADY_DECIDED_COPY, projectApproveErrorMessage } from '@/lib/projectErrors';
 import { formatRoleLook } from '@/lib/roleLook';
 import { formatShoot } from '@/lib/shoot';
 import type { RejectProjectInput, RoleView } from '@/shared';
@@ -81,10 +83,10 @@ function fmtDate(value: string | null | undefined): string {
   return value ? format(new Date(value), DATE_FMT) : '—';
 }
 
-const ALREADY_DECIDED = 'This project is no longer pending review — another decision landed first.';
-
-function errorMessage(e: unknown): string {
-  return isConflict(e) ? ALREADY_DECIDED : errorText(e);
+// Reject has one 409: another decision landed first. Approve has more — see
+// projectApproveErrorMessage.
+function rejectErrorMessage(e: unknown): string {
+  return isConflict(e) ? PROJECT_ALREADY_DECIDED_COPY : errorText(e);
 }
 
 export default function ProjectReviewPage() {
@@ -113,15 +115,23 @@ export default function ProjectReviewPage() {
 
   const { project, producer, signals, review: reReview, hidden, moderator } = review.data;
   const pending = project.status === 'PENDING_REVIEW';
+  // Round 4 set 2: a first publish waits for the producer's business
+  // verification (409 PRODUCER_VERIFICATION_REQUIRED otherwise). Re-approving
+  // a project that was live before is never gated.
+  const verificationGate =
+    pending &&
+    project.firstPublishedAt === null &&
+    producer.verificationSummary.state !== 'APPROVED';
 
-  // QA 2026-11-02: on a 409 (someone else decided first) refresh the page so
-  // it shows the decision that landed, instead of a stale pending view.
+  // QA 2026-11-02: on a 409 (someone else decided first, or the producer is
+  // not verified yet) refresh the page so it shows the current state, instead
+  // of a stale pending view.
   const onApprove = () =>
     toast
       .promise(approve.mutateAsync(project.id), {
         loading: 'Approving…',
         success: 'Project published — the producer is notified',
-        error: errorMessage,
+        error: projectApproveErrorMessage,
       })
       .then(() => router.push('/projects'))
       .catch((e: unknown) => {
@@ -145,7 +155,7 @@ export default function ProjectReviewPage() {
         .promise(reject.mutateAsync({ id: project.id, input: { reason: input.reason.trim() } }), {
           loading: 'Rejecting…',
           success: 'Project rejected — the producer is notified with the reason',
-          error: errorMessage,
+          error: rejectErrorMessage,
         })
         .then(() => {
           setRejectOpen(false);
@@ -230,6 +240,21 @@ export default function ProjectReviewPage() {
       )}
       {reReview.edited && <ReReviewCard review={reReview} />}
 
+      {verificationGate && (
+        <Alert
+          type="warning"
+          showIcon
+          data-testid="verification-gate"
+          title={`Producer's business verification: ${enumLabel(producer.verificationSummary.state)}`}
+          description={
+            <>
+              This project has never been live, so it can be approved only once the producer&apos;s
+              documents are approved. <Link href="/verifications">Open the verification queue</Link>
+            </>
+          }
+        />
+      )}
+
       {project.status === 'REJECTED' && project.rejectionReason && (
         <Alert type="warning" showIcon title="Rejected" description={project.rejectionReason} />
       )}
@@ -286,6 +311,9 @@ export default function ProjectReviewPage() {
                 <Descriptions.Item label="Type">
                   {enumLabel(producer.companyType)}
                 </Descriptions.Item>
+                <Descriptions.Item label="Entity">
+                  {enumLabel(producer.entityType)}
+                </Descriptions.Item>
                 <Descriptions.Item label="Location">
                   {producer.city}, {producer.governorate}
                 </Descriptions.Item>
@@ -301,6 +329,12 @@ export default function ProjectReviewPage() {
                       ({enumLabel(producer.verificationStatus)})
                     </Typography.Text>
                   )}
+                </Descriptions.Item>
+                <Descriptions.Item label="Business verification">
+                  <ProducerCaseSummary
+                    entityType={producer.entityType}
+                    summary={producer.verificationSummary}
+                  />
                 </Descriptions.Item>
                 <Descriptions.Item label="Account">
                   {producer.fullName ?? '—'} · {producer.phone ?? 'no phone'}

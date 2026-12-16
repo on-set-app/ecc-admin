@@ -1,0 +1,240 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createQueryClient } from '@/lib/queryClient';
+import type { AdminProjectReviewView, ProjectView } from '@/shared';
+
+import ProjectReviewPage from './page';
+
+const { push, toastError } = vi.hoisted(() => ({ push: vi.fn(), toastError: vi.fn() }));
+
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ id: 'p1' }),
+  useRouter: () => ({ push, replace: vi.fn() }),
+}));
+// Run the page's own error formatter the way react-hot-toast would.
+vi.mock('react-hot-toast', () => ({
+  default: {
+    promise: (p: Promise<unknown>, msgs: { error: (e: unknown) => string }) =>
+      p.catch((e: unknown) => {
+        toastError(msgs.error(e));
+        throw e;
+      }),
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+vi.mock('@/lib/sound', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sound')>()),
+  playCue: vi.fn(),
+}));
+
+const API = 'http://localhost:3000/v1/admin/projects/p1';
+
+const PROJECT: ProjectView = {
+  id: 'p1',
+  producerId: 'pp-nile',
+  title: 'Crossroads',
+  type: 'FILM',
+  description: 'A feature shot in Cairo.',
+  city: 'Cairo',
+  governorate: 'Cairo',
+  addressLine: null,
+  coverUrl: null,
+  shootStart: null,
+  shootEnd: null,
+  shootMode: 'RANGE',
+  shootDays: [],
+  applyDeadline: null,
+  lat: null,
+  lng: null,
+  status: 'PENDING_REVIEW',
+  rolesFrozen: false,
+  moderatedAt: null,
+  moderatedBy: null,
+  closedAt: null,
+  firstPublishedAt: null,
+  rejectionReason: null,
+  hiddenAt: null,
+  hiddenReason: null,
+  roles: [],
+  createdAt: '2026-12-10T10:00:00.000Z',
+  updatedAt: '2026-12-10T10:00:00.000Z',
+};
+
+function review(
+  overrides: Partial<AdminProjectReviewView['producer']> = {},
+): AdminProjectReviewView {
+  return {
+    project: PROJECT,
+    producer: {
+      id: 'pp-nile',
+      companyName: 'Nile Films',
+      companyType: 'studio',
+      city: 'Cairo',
+      governorate: 'Cairo',
+      verified: false,
+      verificationStatus: 'PENDING',
+      entityType: 'COMPANY',
+      verificationSummary: {
+        state: 'PENDING',
+        approvedAt: null,
+        expiresAt: null,
+        missingKinds: [],
+      },
+      fullName: 'Omar Said',
+      phone: null,
+      accountCreatedAt: '2026-11-01T00:00:00.000Z',
+      accountAgeDays: 45,
+      projectCounts: { total: 1, published: 0, rejected: 0, pendingReview: 1 },
+      ...overrides,
+    },
+    signals: {
+      flags: [],
+      producerIsNew: false,
+      producerUnverified: true,
+      producerHasRejections: false,
+    },
+    review: { edited: false, lastApprovedAt: null, changes: [] },
+    hidden: { hiddenAt: null, hiddenReason: null, hiddenBy: null },
+    moderator: null,
+  };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+const fetchMock = vi.fn<typeof fetch>();
+
+function serve(view: AdminProjectReviewView, approve: () => Response) {
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = String(input);
+    if ((init?.method ?? 'GET') === 'GET' && url === API) return json(view);
+    if (init?.method === 'POST' && url === `${API}/approve`) return approve();
+    return json({ title: 'Not found' }, 404);
+  });
+}
+
+function renderPage() {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <ProjectReviewPage />
+    </QueryClientProvider>,
+  );
+}
+
+async function approveProject() {
+  await userEvent.click(await screen.findByRole('button', { name: /approve/i }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve & publish' }));
+}
+
+describe('/projects/[id]', () => {
+  beforeEach(() => {
+    push.mockReset();
+    toastError.mockReset();
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the producer's entity type and business verification", async () => {
+    serve(
+      review({
+        entityType: 'INDIVIDUAL',
+        verificationSummary: {
+          state: 'REJECTED',
+          approvedAt: null,
+          expiresAt: null,
+          missingKinds: ['NATIONAL_ID', 'PASSPORT'],
+        },
+      }),
+      () => json({}),
+    );
+    renderPage();
+
+    const card = await screen.findByTestId('producer-card');
+    expect(within(card).getByText('Individual')).toBeInTheDocument();
+    expect(within(card).getByText('Rejected')).toBeInTheDocument();
+    expect(within(card).getByText(/Still needs: National ID or Passport/)).toBeInTheDocument();
+    // Never live and not approved: the first publish will be refused.
+    expect(screen.getByTestId('verification-gate')).toHaveTextContent(
+      "Producer's business verification: Rejected",
+    );
+  });
+
+  it('does not warn when the producer is approved or the project was live before', async () => {
+    serve(
+      {
+        ...review({
+          verificationSummary: {
+            state: 'EXPIRED',
+            approvedAt: '2025-01-01T00:00:00.000Z',
+            expiresAt: '2026-01-01T00:00:00.000Z',
+            missingKinds: ['COMMERCIAL_REGISTRY'],
+          },
+        }),
+        project: { ...PROJECT, firstPublishedAt: '2025-02-01T00:00:00.000Z' },
+      },
+      () => json({}),
+    );
+    renderPage();
+
+    const card = await screen.findByTestId('producer-card');
+    expect(within(card).getByText('Expired')).toBeInTheDocument();
+    expect(within(card).getByText(/expired 1 Jan 2026/)).toBeInTheDocument();
+    expect(screen.queryByTestId('verification-gate')).not.toBeInTheDocument();
+  });
+
+  it('explains a 409 PRODUCER_VERIFICATION_REQUIRED instead of calling it a race', async () => {
+    serve(review(), () =>
+      json(
+        {
+          type: 'urn:onset:error:PRODUCER_VERIFICATION_REQUIRED',
+          code: 'PRODUCER_VERIFICATION_REQUIRED',
+          status: 409,
+          title: 'Producer verification required',
+          detail:
+            "This project has never been live, and its producer's business verification is PENDING.",
+          params: { state: 'PENDING' },
+          requestId: 'req-1',
+        },
+        409,
+      ),
+    );
+    renderPage();
+    await approveProject();
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    const message = toastError.mock.calls[0][0] as string;
+    expect(message).toContain("producer's business verification is pending");
+    expect(message).not.toMatch(/another decision landed first/);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('still names the race on PROJECT_INVALID_TRANSITION', async () => {
+    serve(review(), () =>
+      json(
+        {
+          code: 'PROJECT_INVALID_TRANSITION',
+          status: 409,
+          title: 'Project was already decided',
+        },
+        409,
+      ),
+    );
+    renderPage();
+    await approveProject();
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        'This project is no longer pending review — another decision landed first.',
+      ),
+    );
+  });
+});
