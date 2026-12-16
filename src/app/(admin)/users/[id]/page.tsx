@@ -22,6 +22,7 @@ import { useParams } from 'next/navigation';
 
 import { useAdminUserDetailQuery } from '@/api/users';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
+import { UserReferralsCard } from '@/components/referrals/UserReferralsCard';
 import { MediaGallery } from '@/components/users/MediaGallery';
 import { RestoreControls } from '@/components/users/RestoreControls';
 import { SuspensionControls } from '@/components/users/SuspensionControls';
@@ -289,6 +290,8 @@ export default function UserDetailPage() {
       </Row>
 
       {talentProfile && <MediaGallery assets={media} />}
+
+      {user.role === 'TALENT' && <UserReferralsCard userId={user.id} />}
 
       <Row gutter={[16, 16]}>
         {(
