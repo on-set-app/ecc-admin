@@ -4,34 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
+import { replace } from '@/test/urlRouter';
 import type { AdminTalentBlockList, AdminTalentBlockRow } from '@/shared/dto/admin-talent-block';
 
 import { TalentBlocksPage } from './TalentBlocksPage';
 
-// The page keeps its filters in the URL. Like Next's router, `replace`
-// changes the location and re-renders whoever reads the search params, so a
-// test sees what the next click really starts from.
-const { replace, subscribe } = vi.hoisted(() => {
-  const listeners = new Set<() => void>();
-  return {
-    replace: vi.fn((url: string) => {
-      window.history.replaceState(null, '', url);
-      listeners.forEach((listener) => listener());
-    }),
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  };
-});
-vi.mock('next/navigation', async () => {
-  const { useSyncExternalStore } = await import('react');
-  return {
-    useRouter: () => ({ replace, push: vi.fn() }),
-    useSearchParams: () =>
-      new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
-  };
-});
+// Filters live in the URL; the stand-in router moves it like Next's does.
+vi.mock('next/navigation', async () => (await import('@/test/urlRouter')).navigation);
 
 const API = 'http://localhost:3000/v1/admin/talent-blocks';
 

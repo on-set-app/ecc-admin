@@ -4,6 +4,7 @@ import { apiRequest } from '@/lib/api';
 import type {
   AdminReportListResult,
   ReportPriority,
+  ReportSource,
   ReportStatus,
   ReportView,
   ResolveReportInput,
@@ -18,18 +19,28 @@ export const REPORT_PAGE_SIZE = 50;
 export interface ReportFilters {
   status?: ReportStatus;
   priority?: ReportPriority;
+  /** Round 4 set 3: only DIRECT or only BLOCK reports; absent = both. */
+  source?: ReportSource;
 }
 
 export const REPORT_QUERY_KEYS = {
   all: ['admin', 'reports'] as const,
   list: (filters: ReportFilters) =>
-    ['admin', 'reports', 'list', filters.status ?? 'all', filters.priority ?? 'all'] as const,
+    [
+      'admin',
+      'reports',
+      'list',
+      filters.status ?? 'all',
+      filters.priority ?? 'all',
+      filters.source ?? 'all',
+    ] as const,
 };
 
 function buildQuery(filters: ReportFilters, cursor?: string): string {
   const params = new URLSearchParams();
   if (filters.status) params.set('status', filters.status);
   if (filters.priority) params.set('priority', filters.priority);
+  if (filters.source) params.set('source', filters.source);
   if (cursor) params.set('cursor', cursor);
   params.set('limit', String(REPORT_PAGE_SIZE));
   return `?${params.toString()}`;
