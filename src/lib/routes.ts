@@ -8,6 +8,7 @@ export const ROUTES = {
   PROJECTS: '/projects',
   VERIFICATIONS: '/verifications',
   REPORTS: '/reports',
+  TALENT_BLOCKS: '/talent-blocks',
   BOOKINGS_ATTENTION: '/bookings-attention',
   INSIGHTS: '/insights',
   TEAM: '/team',
