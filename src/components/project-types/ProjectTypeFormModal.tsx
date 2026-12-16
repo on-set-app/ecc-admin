@@ -110,8 +110,14 @@ export function ProjectTypeFormModal({ view, group, type, onClose }: ProjectType
 
   const onSave = async () => {
     const values = await form.validateFields().catch(() => null);
-    if (!values?.legacyType) return;
-    const next = { ...values, label: cleanLabel(values.label) };
+    if (!values) return;
+    // A locked legacy value and a one-group list leave their fields as loaded.
+    const next: FormValues = {
+      label: cleanLabel(values.label),
+      legacyType: values.legacyType ?? initial.legacyType,
+      groupId: values.groupId ?? group.id,
+    };
+    if (!next.legacyType) return;
     duplicate.clear();
 
     if (type) {
@@ -129,7 +135,7 @@ export function ProjectTypeFormModal({ view, group, type, onClose }: ProjectType
       {
         kind: 'createType',
         groupId: group.id,
-        input: { label: next.label, legacyType: values.legacyType },
+        input: { label: next.label, legacyType: next.legacyType },
       },
       { success: `Added “${next.label.en}” to ${group.name.en}.`, onError: duplicate.claim },
     );

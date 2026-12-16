@@ -64,18 +64,27 @@ const fetchMock = vi.fn<typeof fetch>();
 let serverList: () => Response;
 let answerWrite: () => Response;
 
-function renderModal(type?: ProjectTypeItemView) {
+function renderModal(type?: ProjectTypeItemView, view: ProjectTypeTaxonomyView = CACHED) {
   const client = createQueryClient();
-  client.setQueryData(PROJECT_TYPE_QUERY_KEYS.list, CACHED);
+  client.setQueryData(PROJECT_TYPE_QUERY_KEYS.list, view);
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={client}>
       <AntdApp>
-        <ProjectTypeFormModal view={CACHED} group={GENERAL} type={type} onClose={onClose} />
+        <ProjectTypeFormModal view={view} group={GENERAL} type={type} onClose={onClose} />
       </AntdApp>
     </QueryClientProvider>,
   );
   return { onClose };
+}
+
+async function relabel(en: string) {
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole('dialog');
+  const field = within(dialog).getByLabelText('English label');
+  await user.clear(field);
+  await user.type(field, en);
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 }
 
 async function fillLabels(ar: string, en: string) {
@@ -210,6 +219,54 @@ describe('<ProjectTypeFormModal>', () => {
     expect(dialog).toHaveTextContent(
       'Older app versions store FILM as this type, so it keeps FILM.',
     );
+  });
+
+  it('relabels a type with a locked legacy value, sending the label alone', async () => {
+    renderModal(GENERAL.types.find((t) => t.key === 'FILM'));
+    await relabel('Feature');
+
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: 'PATCH',
+          url: '/types/pt_film',
+          body: { label: { ar: 'فيلم سينمائي', en: 'Feature' } },
+        },
+      ]),
+    );
+  });
+
+  it('relabels a type when there is one group to move it to, sending the label alone', async () => {
+    // The starting list: one group, so the form has no group field.
+    renderModal(
+      GENERAL.types.find((t) => t.key === 'TV'),
+      SEED,
+    );
+    expect(screen.queryByRole('combobox', { name: 'Group' })).not.toBeInTheDocument();
+    await relabel('Television');
+
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        {
+          method: 'PATCH',
+          url: '/types/pt_tv',
+          body: { label: { ar: 'تلفزيون', en: 'Television' } },
+        },
+      ]),
+    );
+  });
+
+  it('closes without a write when nothing changed', async () => {
+    const { onClose } = renderModal(
+      GENERAL.types.find((t) => t.key === 'TV'),
+      SEED,
+    );
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(writes()).toEqual([]);
   });
 
   describe('a 409 duplicate', () => {
