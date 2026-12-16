@@ -15,6 +15,11 @@ export const ENUM_LABELS: Readonly<Record<string, string>> = {
   REFERENCE: 'Reference',
   NATIONAL_ID: 'National ID',
   PASSPORT: 'Passport',
+  // Round 4 set 2: producer business verification
+  TAX_ID: 'Tax ID',
+  REPRESENTATIVE_ID: "Representative's ID",
+  BUSINESS_LICENSE: 'Business licence',
+  AGENCY_CREDENTIALS: 'Agency credentials',
   // Project types
   TV: 'TV',
   WEB: 'Web series',
