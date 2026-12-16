@@ -6,6 +6,7 @@ import { BlockReasonValues } from '@/shared/taxonomy/block-reasons';
 import {
   blockReasonOptions,
   blockReasonText,
+  cascadeSummary,
   hasBlockDetails,
   NO_BLOCK_REASON,
   producerBlocksPath,
@@ -69,5 +70,29 @@ describe('producerBlocksPath', () => {
   it("links to one producer's blocks, encoding the id", () => {
     expect(producerBlocksPath('pp-nile')).toBe('/talent-blocks?producerId=pp-nile');
     expect(producerBlocksPath('a&b')).toBe('/talent-blocks?producerId=a%26b');
+  });
+});
+
+describe('cascadeSummary', () => {
+  const NONE = {
+    withdrawnApplications: 0,
+    declinedBookings: 0,
+    declinedInvitations: 0,
+    closedThreads: 0,
+  };
+
+  it('says what the block undid, skipping what it did not touch', () => {
+    expect(
+      cascadeSummary({ ...NONE, withdrawnApplications: 2, declinedBookings: 1, closedThreads: 1 }),
+    ).toEqual(['2 applications withdrawn', '1 booking declined', '1 thread closed']);
+    expect(cascadeSummary({ ...NONE, declinedInvitations: 3 })).toEqual(['3 invitations declined']);
+  });
+
+  it('is empty when the block found nothing to undo', () => {
+    expect(cascadeSummary(NONE)).toEqual([]);
+  });
+
+  it('is null for a block from before the counts were kept, never zeros', () => {
+    expect(cascadeSummary(null)).toBeNull();
   });
 });

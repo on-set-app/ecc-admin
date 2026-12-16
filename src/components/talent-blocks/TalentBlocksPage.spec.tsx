@@ -206,6 +206,57 @@ describe('<TalentBlocksPage>', () => {
     expect(screen.getByTitle('1')).not.toHaveClass('ant-pagination-item-active');
   });
 
+  it('shows what each block undid and links the report it filed or matched', async () => {
+    answer = () =>
+      json(
+        list([
+          block({
+            reason: 'HARASSMENT',
+            cascade: {
+              withdrawnApplications: 2,
+              declinedBookings: 1,
+              declinedInvitations: 0,
+              closedThreads: 1,
+            },
+            reportId: 'r 9',
+          }),
+          block({
+            talent: SARA,
+            reason: 'OTHER',
+            cascade: {
+              withdrawnApplications: 0,
+              declinedBookings: 0,
+              declinedInvitations: 0,
+              closedThreads: 0,
+            },
+          }),
+          // Made before the counts and the report link were kept.
+          block({ producer: DELTA, reason: 'SCAM' }),
+        ]),
+      );
+    renderPage();
+
+    const counted = (await screen.findByText('Harassment or abuse')).closest('tr')!;
+    const undid = within(counted).getByTestId('block-cascade');
+    expect(
+      within(undid)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['2 applications withdrawn', '1 booking declined', '1 thread closed']);
+    expect(within(counted).getByRole('link', { name: 'Open report' })).toHaveAttribute(
+      'href',
+      '/reports?status=ALL&report=r+9',
+    );
+
+    const quiet = screen.getByText('Something else').closest('tr')!;
+    expect(within(quiet).getByTestId('block-cascade')).toHaveTextContent('Nothing to undo');
+    expect(within(quiet).queryByRole('link', { name: 'Open report' })).toBeNull();
+
+    const older = screen.getByText('Scam or a suspicious request').closest('tr')!;
+    expect(within(older).getByTestId('block-cascade')).toHaveTextContent('Not recorded');
+    expect(within(older).queryByText(/0 /)).toBeNull();
+  });
+
   it('says so when nothing matches', async () => {
     answer = () => json(list([]));
     renderPage();
