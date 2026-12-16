@@ -34,6 +34,10 @@ const NILE: AdminVerificationProfile = {
   entityType: 'COMPANY',
   // All three company documents are filed and pending.
   verificationSummary: { state: 'PENDING', approvedAt: null, expiresAt: null, missingKinds: [] },
+  accountGroup: 'PRODUCTION_COMPANY',
+  accountTypeKey: 'MEDIA_PRODUCTION_HOUSE',
+  contactName: 'Omar Said',
+  jobTitle: 'Producer',
 };
 const DELTA: AdminVerificationProfile = {
   kind: 'PRODUCER',
@@ -49,6 +53,10 @@ const DELTA: AdminVerificationProfile = {
     expiresAt: null,
     missingKinds: ['COMMERCIAL_REGISTRY', 'REPRESENTATIVE_ID'],
   },
+  accountGroup: 'AGENCY',
+  accountTypeKey: 'ADVERTISING_AGENCY',
+  contactName: null,
+  jobTitle: null,
 };
 const SARA: AdminVerificationProfile = {
   kind: 'PRODUCER',
@@ -59,6 +67,10 @@ const SARA: AdminVerificationProfile = {
   entityType: 'INDIVIDUAL',
   // Her national ID is filed (through Didit) and pending.
   verificationSummary: { state: 'PENDING', approvedAt: null, expiresAt: null, missingKinds: [] },
+  accountGroup: 'INDEPENDENT',
+  accountTypeKey: 'PRODUCER',
+  contactName: null,
+  jobTitle: null,
 };
 const MONA: AdminVerificationProfile = {
   kind: 'TALENT',
@@ -68,6 +80,10 @@ const MONA: AdminVerificationProfile = {
   dob: '1995-05-05',
   entityType: null,
   verificationSummary: null,
+  accountGroup: null,
+  accountTypeKey: null,
+  contactName: null,
+  jobTitle: null,
 };
 
 const talent = (n: number): AdminVerificationProfile => ({

@@ -32,11 +32,13 @@ import {
   useInvalidateProject,
   useRejectProjectMutation,
 } from '@/api/projects';
+import { TalentCategoryTags } from '@/components/categories/TalentCategoryTags';
 import { reasonRules } from '@/components/moderation/reasonRules';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
+import { ProducerCard } from '@/components/projects/ProducerCard';
 import { ReReviewCard } from '@/components/projects/ReReviewCard';
 import { SignalsCard } from '@/components/projects/SignalsCard';
-import { ProducerCaseSummary } from '@/components/verifications/ProducerCase';
+import { roleCategories } from '@/lib/categories';
 import { formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
 import { enumLabel } from '@/lib/labels';
@@ -51,7 +53,12 @@ const REJECT_REASON_MAX = 500;
 
 const roleColumns: ColumnsType<RoleView> = [
   { title: 'Role', dataIndex: 'title', key: 'title' },
-  { title: 'Category', dataIndex: 'category', key: 'category', width: 140, render: enumLabel },
+  {
+    title: 'Categories',
+    key: 'categories',
+    width: 200,
+    render: (_, r) => <TalentCategoryTags values={roleCategories(r)} />,
+  },
   { title: 'Headcount', dataIndex: 'headcount', key: 'headcount', width: 100 },
   {
     title: 'Age',
@@ -305,50 +312,7 @@ export default function ProjectReviewPage() {
         <Col xs={24} lg={8}>
           <Space orientation="vertical" size="middle" className="w-full">
             <SignalsCard signals={signals} producer={producer} />
-            <Card title="Producer" size="small" data-testid="producer-card">
-              <Descriptions size="small" column={1}>
-                <Descriptions.Item label="Company">{producer.companyName}</Descriptions.Item>
-                <Descriptions.Item label="Type">
-                  {enumLabel(producer.companyType)}
-                </Descriptions.Item>
-                <Descriptions.Item label="Entity">
-                  {enumLabel(producer.entityType)}
-                </Descriptions.Item>
-                <Descriptions.Item label="Location">
-                  {producer.city}, {producer.governorate}
-                </Descriptions.Item>
-                <Descriptions.Item label="Verified">
-                  {producer.verified ? (
-                    <Tag color="success">Yes</Tag>
-                  ) : (
-                    <Tag color="warning">No</Tag>
-                  )}
-                  {producer.verificationStatus && (
-                    <Typography.Text type="secondary">
-                      {' '}
-                      ({enumLabel(producer.verificationStatus)})
-                    </Typography.Text>
-                  )}
-                </Descriptions.Item>
-                <Descriptions.Item label="Business verification">
-                  <ProducerCaseSummary
-                    entityType={producer.entityType}
-                    summary={producer.verificationSummary}
-                  />
-                </Descriptions.Item>
-                <Descriptions.Item label="Account">
-                  {producer.fullName ?? '—'} · {producer.phone ?? 'no phone'}
-                </Descriptions.Item>
-                <Descriptions.Item label="Since">
-                  {fmtDate(producer.accountCreatedAt)} ({producer.accountAgeDays}d)
-                </Descriptions.Item>
-                <Descriptions.Item label="Projects">
-                  {producer.projectCounts.total} total · {producer.projectCounts.published}{' '}
-                  published · {producer.projectCounts.rejected} rejected ·{' '}
-                  {producer.projectCounts.pendingReview} pending
-                </Descriptions.Item>
-              </Descriptions>
-            </Card>
+            <ProducerCard producer={producer} />
           </Space>
         </Col>
       </Row>

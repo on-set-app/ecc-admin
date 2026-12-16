@@ -21,8 +21,10 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 import { useAdminUserDetailQuery } from '@/api/users';
+import { TalentCategoryTags } from '@/components/categories/TalentCategoryTags';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
 import { MediaGallery } from '@/components/users/MediaGallery';
+import { ProducerProfileDetails } from '@/components/users/ProducerProfileDetails';
 import { RestoreControls } from '@/components/users/RestoreControls';
 import { SuspensionControls } from '@/components/users/SuspensionControls';
 import { formatCalendarDate } from '@/lib/dates';
@@ -199,6 +201,7 @@ export default function UserDetailPage() {
               talentProfile ? 'Talent profile' : producerProfile ? 'Producer profile' : 'Profile'
             }
             size="small"
+            data-testid="profile-card"
             extra={
               talentProfile && !talentProfile.hiddenAt ? (
                 <VisibilityControls
@@ -255,32 +258,11 @@ export default function UserDetailPage() {
                   {enumLabel(talentProfile.visibility)}
                 </Descriptions.Item>
                 <Descriptions.Item label="Categories" span={2}>
-                  {talentProfile.categories.map((c) => (
-                    <Tag key={c}>{enumLabel(c)}</Tag>
-                  ))}
+                  <TalentCategoryTags values={talentProfile.categories} />
                 </Descriptions.Item>
               </Descriptions>
             )}
-            {producerProfile && (
-              <Descriptions size="small" column={2}>
-                <Descriptions.Item label="Company">{producerProfile.companyName}</Descriptions.Item>
-                <Descriptions.Item label="Type">
-                  {enumLabel(producerProfile.companyType)}
-                </Descriptions.Item>
-                <Descriptions.Item label="Location">
-                  {producerProfile.city}, {producerProfile.governorate}
-                </Descriptions.Item>
-                <Descriptions.Item label="Can search talent">
-                  {producerProfile.canSearchTalent ? 'yes' : 'no'}
-                </Descriptions.Item>
-                <Descriptions.Item label="First approval">
-                  {fmt(producerProfile.firstProjectApprovedAt)}
-                </Descriptions.Item>
-                <Descriptions.Item label="Rating">
-                  {producerProfile.ratingAvg ?? '—'} ({producerProfile.ratingCount})
-                </Descriptions.Item>
-              </Descriptions>
-            )}
+            {producerProfile && <ProducerProfileDetails profile={producerProfile} />}
             {!talentProfile && !producerProfile && (
               <Typography.Text type="secondary">No profile on this account.</Typography.Text>
             )}

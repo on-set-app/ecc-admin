@@ -18,10 +18,20 @@ interface LabelFieldsProps {
   /** Extra checks on the Arabic text (duplicate pre-check). */
   arRules?: Rule[];
   arExtra?: ReactNode;
+  /** Extra checks on the English text, and a note under it. */
+  enRules?: Rule[];
+  enExtra?: ReactNode;
 }
 
-/** The Arabic + English pair every taxonomy node carries. */
-export function LabelFields({ name, noun, arRules = [], arExtra }: LabelFieldsProps) {
+/** The Arabic + English pair every taxonomy node (and producer account type) carries. */
+export function LabelFields({
+  name,
+  noun,
+  arRules = [],
+  arExtra,
+  enRules = [],
+  enExtra,
+}: LabelFieldsProps) {
   return (
     <div className={styles.labelPair}>
       <Form.Item
@@ -38,7 +48,13 @@ export function LabelFields({ name, noun, arRules = [], arExtra }: LabelFieldsPr
           className={styles.arInput}
         />
       </Form.Item>
-      <Form.Item name={[name, 'en']} label={`English ${noun}`} rules={[REQUIRED]}>
+      <Form.Item
+        name={[name, 'en']}
+        label={`English ${noun}`}
+        rules={[REQUIRED, ...enRules]}
+        extra={enExtra}
+        validateFirst
+      >
         <Input maxLength={SKILL_TAXONOMY_LABEL_MAX_LENGTH} />
       </Form.Item>
     </div>

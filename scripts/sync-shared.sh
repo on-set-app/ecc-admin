@@ -11,8 +11,15 @@ FILES=(
   constants/trust.ts
   constants/account-lifecycle.ts
   taxonomy/egypt.ts
-  taxonomy/skills.ts
-  taxonomy/skill-taxonomy.ts
+  # Held until round 4 set 3 part B: taxonomy/skills.ts and
+  # taxonomy/skill-taxonomy.ts stay at the PR #24 copy. PR #19's level scales
+  # (BACKGROUND, LICENCE, required levelScales) need the skills editor's
+  # scale picker first. Add them back here with that work.
+  taxonomy/categories.ts
+  taxonomy/block-reasons.ts
+  taxonomy/attributes.ts
+  taxonomy/producer-account-groups.ts
+  taxonomy/producer-account-types.ts
   dto/common.ts
   dto/name.ts
   dto/auth.ts
@@ -28,6 +35,9 @@ FILES=(
   dto/media.ts
   dto/project.ts
   dto/admin-metrics.ts
+  dto/admin-talent-block.ts
+  dto/producer.ts
+  dto/talent.ts
 )
 for f in "${FILES[@]}"; do
   mkdir -p "$DST/$(dirname "$f")"

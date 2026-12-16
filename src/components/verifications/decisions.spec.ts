@@ -22,6 +22,10 @@ const PRODUCER_PROFILE = {
   dob: null,
   entityType: 'INDIVIDUAL',
   verificationSummary: null,
+  accountGroup: 'INDEPENDENT',
+  accountTypeKey: 'PRODUCER',
+  contactName: null,
+  jobTitle: null,
 } as const;
 const TALENT_PROFILE = {
   kind: 'TALENT',
@@ -31,6 +35,10 @@ const TALENT_PROFILE = {
   dob: '1995-05-05',
   entityType: null,
   verificationSummary: null,
+  accountGroup: null,
+  accountTypeKey: null,
+  contactName: null,
+  jobTitle: null,
 } as const;
 
 function row(overrides: Partial<AdminVerificationView>): AdminVerificationView {

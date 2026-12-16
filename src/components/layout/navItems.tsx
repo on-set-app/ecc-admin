@@ -1,11 +1,13 @@
 import {
   AlertOutlined,
+  ApartmentOutlined,
   AuditOutlined,
   BarChartOutlined,
   ControlOutlined,
   FileSearchOutlined,
   FlagOutlined,
   IdcardOutlined,
+  StopOutlined,
   TagsOutlined,
   TeamOutlined,
   UserOutlined,
@@ -50,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
       queueItem(AdminQueueKeys.PROJECTS, <FileSearchOutlined />),
       queueItem(AdminQueueKeys.VERIFICATIONS, <IdcardOutlined />),
       queueItem(AdminQueueKeys.REPORTS, <FlagOutlined />),
+      { href: ROUTES.TALENT_BLOCKS, label: 'Talent blocks', icon: <StopOutlined /> },
       queueItem(AdminQueueKeys.BOOKING_ATTENTION, <AlertOutlined />),
     ],
   },
@@ -69,7 +72,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Configure',
-    items: [{ href: ROUTES.SKILLS, label: 'Skills', icon: <TagsOutlined /> }],
+    items: [
+      { href: ROUTES.SKILLS, label: 'Skills', icon: <TagsOutlined /> },
+      { href: ROUTES.PRODUCER_ACCOUNT_TYPES, label: 'Producer types', icon: <ApartmentOutlined /> },
+    ],
   },
 ];
 

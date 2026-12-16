@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CALENDAR_DATE_FMT } from '@/lib/dates';
 import { createQueryClient } from '@/lib/queryClient';
-import type { AdminProjectReviewView, ProjectView } from '@/shared';
+import type { AdminProjectReviewView, ProjectView, RoleView } from '@/shared';
+import { PRODUCER_ACCOUNT_TYPE_TAXONOMY_SEED as SEED } from '@/shared/taxonomy/producer-account-types';
 
 import ProjectReviewPage from './page';
 
@@ -34,6 +35,7 @@ vi.mock('@/lib/sound', async (importOriginal) => ({
 }));
 
 const API = 'http://localhost:3000/v1/admin/projects/p1';
+const ACCOUNT_TYPES_API = 'http://localhost:3000/v1/admin/producer-account-types';
 
 /** The calendar day the reviewer's browser shows for a timestamp, whatever its time zone. */
 const localDay = (iso: string) => format(new Date(iso), CALENDAR_DATE_FMT);
@@ -69,6 +71,32 @@ const PROJECT: ProjectView = {
   updatedAt: '2026-12-10T10:00:00.000Z',
 };
 
+const ROLE: RoleView = {
+  id: 'r1',
+  projectId: 'p1',
+  title: 'Runway walker',
+  headcount: 2,
+  gender: null,
+  ageMin: null,
+  ageMax: null,
+  heightMinCm: null,
+  heightMaxCm: null,
+  weightMinKg: null,
+  weightMaxKg: null,
+  category: 'MODEL',
+  categories: ['MODEL', 'FASHION_MODEL'],
+  requiredSkills: [],
+  preferredSkills: [],
+  ageGroup: null,
+  dialects: [],
+  payStatus: 'UNPAID',
+  payAmountEgp: null,
+  description: '',
+  closedAt: null,
+  autoClosedAt: null,
+  createdAt: '2026-12-10T10:00:00.000Z',
+};
+
 function review(
   overrides: Partial<AdminProjectReviewView['producer']> = {},
 ): AdminProjectReviewView {
@@ -94,6 +122,12 @@ function review(
       accountCreatedAt: '2026-11-01T00:00:00.000Z',
       accountAgeDays: 45,
       projectCounts: { total: 1, published: 0, rejected: 0, pendingReview: 1 },
+      accountGroup: 'PRODUCTION_COMPANY',
+      accountTypeKey: 'MEDIA_PRODUCTION_HOUSE',
+      contactName: 'Omar Said',
+      jobTitle: 'Head of production',
+      about: null,
+      socialLinks: [],
       ...overrides,
     },
     signals: {
@@ -121,6 +155,7 @@ function serve(view: AdminProjectReviewView, approve: () => Response) {
   fetchMock.mockImplementation(async (input, init) => {
     const url = String(input);
     if ((init?.method ?? 'GET') === 'GET' && url === API) return json(view);
+    if ((init?.method ?? 'GET') === 'GET' && url === ACCOUNT_TYPES_API) return json(SEED);
     if (init?.method === 'POST' && url === `${API}/approve`) return approve();
     return json({ title: 'Not found' }, 404);
   });
@@ -148,6 +183,18 @@ describe('/projects/[id]', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("labels a role's categories with the set 3 talent types", async () => {
+    serve({ ...review(), project: { ...PROJECT, roles: [ROLE] } }, () => json({}));
+    renderPage();
+
+    const row = (await screen.findByText('Runway walker')).closest('tr')!;
+    expect(
+      within(row)
+        .getAllByTestId('talent-category')
+        .map((t) => t.textContent),
+    ).toEqual(['Fashion / Editorial Modeling', 'Modeling (any type)']);
+  });
+
   it("shows the producer's entity type and business verification", async () => {
     serve(
       review({
@@ -170,6 +217,31 @@ describe('/projects/[id]', () => {
     // Never live and not approved: the first publish will be refused.
     expect(screen.getByTestId('verification-gate')).toHaveTextContent(
       "Producer's business verification: Rejected",
+    );
+  });
+
+  it("shows the producer's account type, contact person, about and links", async () => {
+    serve(
+      review({
+        about: 'Short films and ads.',
+        socialLinks: [{ platform: 'LINKEDIN', url: 'https://www.linkedin.com/company/nile-films' }],
+      }),
+      () => json({}),
+    );
+    renderPage();
+
+    const card = await screen.findByTestId('producer-card');
+    // The type's label comes from the admin list ("Media Production House").
+    await waitFor(() =>
+      expect(within(card).getByTestId('producer-account-type')).toHaveTextContent(
+        'Production company · Media Production House',
+      ),
+    );
+    expect(within(card).getByText('Head of production')).toBeInTheDocument();
+    expect(within(card).getByTestId('producer-about')).toHaveTextContent('Short films and ads.');
+    expect(within(card).getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/company/nile-films',
     );
   });
 
