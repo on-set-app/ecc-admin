@@ -1,5 +1,6 @@
 import {
   AlertOutlined,
+  ApartmentOutlined,
   AuditOutlined,
   BarChartOutlined,
   ControlOutlined,
@@ -71,7 +72,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Configure',
-    items: [{ href: ROUTES.SKILLS, label: 'Skills', icon: <TagsOutlined /> }],
+    items: [
+      { href: ROUTES.SKILLS, label: 'Skills', icon: <TagsOutlined /> },
+      { href: ROUTES.PRODUCER_ACCOUNT_TYPES, label: 'Producer types', icon: <ApartmentOutlined /> },
+    ],
   },
 ];
 

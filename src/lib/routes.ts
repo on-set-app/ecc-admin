@@ -14,6 +14,7 @@ export const ROUTES = {
   TEAM: '/team',
   USERS: '/users',
   AUDIT: '/audit',
+  PRODUCER_ACCOUNT_TYPES: '/producer-account-types',
   SKILLS: '/skills',
 } as const satisfies Record<string, string>;
 
