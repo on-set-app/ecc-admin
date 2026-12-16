@@ -73,6 +73,12 @@ e2e/                   Playwright smoke tests
 backend, re-run the sync. The list of mirrored files lives in
 `scripts/sync-shared.sh` — keep it to what `/v1/admin/**` actually uses.
 
+Exception, for now: the talent referral program's admin DTOs
+(`docs/referral/CONTRACT.md` §2 and §7) are typed locally in
+`src/lib/referrals.ts`, because the backend's `src/shared` referral files did
+not exist when the admin screens were built. Once they land, add them to the
+sync list and re-export them from `src/lib/referrals.ts`.
+
 ### Auth model
 
 Email + password → `POST /v1/admin/auth/login` → `TokenPair` (10-minute access,
