@@ -20,7 +20,9 @@ interface LevelChangeNoticeProps {
  */
 export function LevelChangeNotice({ from, to, leveledPicks, usageState }: LevelChangeNoticeProps) {
   if (from === null || from === to) return null;
-  const description = `Talent keep the skills; only the ${LEVEL_SCALE_LABELS[from].toLowerCase()} they picked is removed, because it is not on the new scale.`;
+  // Name the scale in brackets, never as the thing removed: "only the driving
+  // licence they picked is removed" read as if the skill itself went.
+  const description = `Talent keep these skills. Only the level they picked on the old scale (${LEVEL_SCALE_LABELS[from]}) is removed.`;
   if (usageState !== 'ready') {
     return (
       <Alert

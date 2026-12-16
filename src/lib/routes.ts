@@ -1,5 +1,7 @@
 import type { ActivitySubjectType, UserRole } from '@/shared';
 
+import { ALL_FILTER } from './urlFilters';
+
 // Every in-app path in one place. Detail routes encode their id.
 
 export const ROUTES = {
@@ -24,6 +26,15 @@ export const usersByRolePath = (role: UserRole): string =>
   `${ROUTES.USERS}?role=${encodeURIComponent(role)}`;
 export const projectsByStatusPath = (status: string): string =>
   `${ROUTES.PROJECTS}?status=${encodeURIComponent(status)}`;
+
+/** The reports queue's parameter naming one report to open. */
+export const REPORT_LINK_PARAM = 'report';
+/**
+ * One report in the queue, opened in its drawer. The queue shows every status
+ * (a decided report is still found); there is no single-report read.
+ */
+export const reportPath = (id: string): string =>
+  `${ROUTES.REPORTS}?${new URLSearchParams({ status: ALL_FILTER, [REPORT_LINK_PARAM]: id })}`;
 
 /** Subject types shared by the activity feed and the audit trail. */
 export const SubjectTypes = {

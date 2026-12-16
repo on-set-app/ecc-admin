@@ -11,13 +11,15 @@ import { Bidi } from '@/components/text/Bidi';
 import { blockReasonOptions, blockReasonText, TalentBlockParams } from '@/lib/blocking';
 import { formatDateTime } from '@/lib/dates';
 import { errorText } from '@/lib/errors';
-import { ROUTES, userPath } from '@/lib/routes';
+import { reportPath, ROUTES, userPath } from '@/lib/routes';
 import { ALL_FILTER, readEnumParam, withParams } from '@/lib/urlFilters';
 import {
   ADMIN_TALENT_BLOCKS_PAGE_SIZE,
   type AdminTalentBlockRow,
 } from '@/shared/dto/admin-talent-block';
 import { BlockReasonValues } from '@/shared/taxonomy/block-reasons';
+
+import { BlockCascade } from './BlockCascade';
 
 // =============================================================================
 // Talent blocks (round 4 set 3): why talents blocked producers, newest first.
@@ -145,6 +147,21 @@ export function TalentBlocksPage() {
         ) : (
           '—'
         ),
+    },
+    {
+      title: 'What it undid',
+      key: 'cascade',
+      width: 210,
+      render: (_, r) => <BlockCascade cascade={r.cascade} />,
+    },
+    {
+      title: 'Report',
+      dataIndex: 'reportId',
+      key: 'reportId',
+      width: 120,
+      // The report the block filed, or the direct one it matched.
+      render: (reportId: string | null) =>
+        reportId ? <Link href={reportPath(reportId)}>Open report</Link> : '—',
     },
   ];
 
