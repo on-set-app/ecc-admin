@@ -5,6 +5,7 @@ import {
   ControlOutlined,
   FileSearchOutlined,
   FlagOutlined,
+  GiftOutlined,
   IdcardOutlined,
   TagsOutlined,
   TeamOutlined,
@@ -69,7 +70,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Configure',
-    items: [{ href: ROUTES.SKILLS, label: 'Skills', icon: <TagsOutlined /> }],
+    items: [
+      { href: ROUTES.SKILLS, label: 'Skills', icon: <TagsOutlined /> },
+      { href: ROUTES.REFERRALS, label: 'Referrals', icon: <GiftOutlined /> },
+    ],
   },
 ];
 
