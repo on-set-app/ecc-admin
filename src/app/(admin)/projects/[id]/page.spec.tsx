@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CALENDAR_DATE_FMT } from '@/lib/dates';
 import { createQueryClient } from '@/lib/queryClient';
-import type { AdminProjectReviewView, ProjectView } from '@/shared';
+import type { AdminProjectReviewView, ProjectView, RoleView } from '@/shared';
 
 import ProjectReviewPage from './page';
 
@@ -67,6 +67,32 @@ const PROJECT: ProjectView = {
   roles: [],
   createdAt: '2026-12-10T10:00:00.000Z',
   updatedAt: '2026-12-10T10:00:00.000Z',
+};
+
+const ROLE: RoleView = {
+  id: 'r1',
+  projectId: 'p1',
+  title: 'Runway walker',
+  headcount: 2,
+  gender: null,
+  ageMin: null,
+  ageMax: null,
+  heightMinCm: null,
+  heightMaxCm: null,
+  weightMinKg: null,
+  weightMaxKg: null,
+  category: 'MODEL',
+  categories: ['MODEL', 'FASHION_MODEL'],
+  requiredSkills: [],
+  preferredSkills: [],
+  ageGroup: null,
+  dialects: [],
+  payStatus: 'UNPAID',
+  payAmountEgp: null,
+  description: '',
+  closedAt: null,
+  autoClosedAt: null,
+  createdAt: '2026-12-10T10:00:00.000Z',
 };
 
 function review(
@@ -147,6 +173,18 @@ describe('/projects/[id]', () => {
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("labels a role's categories with the set 3 talent types", async () => {
+    serve({ ...review(), project: { ...PROJECT, roles: [ROLE] } }, () => json({}));
+    renderPage();
+
+    const row = (await screen.findByText('Runway walker')).closest('tr')!;
+    expect(
+      within(row)
+        .getAllByTestId('talent-category')
+        .map((t) => t.textContent),
+    ).toEqual(['Fashion / Editorial Modeling', 'Modeling (any type)']);
+  });
 
   it("shows the producer's entity type and business verification", async () => {
     serve(

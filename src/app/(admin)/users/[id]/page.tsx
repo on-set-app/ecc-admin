@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 import { useAdminUserDetailQuery } from '@/api/users';
+import { TalentCategoryTags } from '@/components/categories/TalentCategoryTags';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
 import { MediaGallery } from '@/components/users/MediaGallery';
 import { RestoreControls } from '@/components/users/RestoreControls';
@@ -255,9 +256,7 @@ export default function UserDetailPage() {
                   {enumLabel(talentProfile.visibility)}
                 </Descriptions.Item>
                 <Descriptions.Item label="Categories" span={2}>
-                  {talentProfile.categories.map((c) => (
-                    <Tag key={c}>{enumLabel(c)}</Tag>
-                  ))}
+                  <TalentCategoryTags values={talentProfile.categories} />
                 </Descriptions.Item>
               </Descriptions>
             )}

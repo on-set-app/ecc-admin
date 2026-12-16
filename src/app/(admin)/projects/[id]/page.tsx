@@ -32,6 +32,7 @@ import {
   useInvalidateProject,
   useRejectProjectMutation,
 } from '@/api/projects';
+import { TalentCategoryTags } from '@/components/categories/TalentCategoryTags';
 import { reasonRules } from '@/components/moderation/reasonRules';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
 import { ReReviewCard } from '@/components/projects/ReReviewCard';
@@ -39,6 +40,7 @@ import { SignalsCard } from '@/components/projects/SignalsCard';
 import { ProducerCaseSummary } from '@/components/verifications/ProducerCase';
 import { formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
+import { roleCategories } from '@/lib/categories';
 import { enumLabel } from '@/lib/labels';
 import { PROJECT_ALREADY_DECIDED_COPY, projectApproveErrorMessage } from '@/lib/projectErrors';
 import { formatRoleLook } from '@/lib/roleLook';
@@ -51,7 +53,12 @@ const REJECT_REASON_MAX = 500;
 
 const roleColumns: ColumnsType<RoleView> = [
   { title: 'Role', dataIndex: 'title', key: 'title' },
-  { title: 'Category', dataIndex: 'category', key: 'category', width: 140, render: enumLabel },
+  {
+    title: 'Categories',
+    key: 'categories',
+    width: 200,
+    render: (_, r) => <TalentCategoryTags values={roleCategories(r)} />,
+  },
   { title: 'Headcount', dataIndex: 'headcount', key: 'headcount', width: 100 },
   {
     title: 'Age',
