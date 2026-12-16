@@ -15,7 +15,6 @@ describe('routes', () => {
     expect(userPath('u 1')).toBe('/users/u%201');
     expect(usersByRolePath('TALENT')).toBe('/users?role=TALENT');
     expect(referralCodePath('rc 1')).toBe('/referrals/codes/rc%201');
-    expect(referralCodePath('rc_1', 'AUC&X')).toBe('/referrals/codes/rc_1?code=AUC%26X');
   });
 
   it('maps subjects to where they are handled', () => {

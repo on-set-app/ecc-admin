@@ -23,14 +23,9 @@ export const projectPath = (id: string): string => `${ROUTES.PROJECTS}/${encodeU
 export const userPath = (id: string): string => `${ROUTES.USERS}/${encodeURIComponent(id)}`;
 export const usersByRolePath = (role: UserRole): string =>
   `${ROUTES.USERS}?role=${encodeURIComponent(role)}`;
-/**
- * A referral code's page. The contract has no GET-by-id, so the code itself
- * rides along as a hint the page uses to find the row again after a reload.
- */
-export const referralCodePath = (id: string, code?: string | null): string =>
-  `${ROUTES.REFERRALS}/codes/${encodeURIComponent(id)}${
-    code ? `?code=${encodeURIComponent(code)}` : ''
-  }`;
+/** A referral code's page (loaded with GET /admin/referrals/codes/:id). */
+export const referralCodePath = (id: string): string =>
+  `${ROUTES.REFERRALS}/codes/${encodeURIComponent(id)}`;
 export const projectsByStatusPath = (status: string): string =>
   `${ROUTES.PROJECTS}?status=${encodeURIComponent(status)}`;
 

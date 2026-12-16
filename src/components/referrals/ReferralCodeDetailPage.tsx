@@ -14,7 +14,7 @@ import {
   Typography,
 } from 'antd';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 
 import { useRedemptionsQuery, useReferralCodeQuery } from '@/api/referrals';
 import { Bidi } from '@/components/text/Bidi';
@@ -36,8 +36,7 @@ const BackLink = () => (
 /** One code: its numbers, its settings, and everyone who joined through it. */
 export function ReferralCodeDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const hint = useSearchParams().get('code');
-  const code = useReferralCodeQuery(id, hint);
+  const code = useReferralCodeQuery(id);
 
   return (
     <Space orientation="vertical" size="middle" className="w-full">
@@ -51,18 +50,8 @@ export function ReferralCodeDetailPage() {
           description={errorText(code.error)}
           action={<BackLink />}
         />
-      ) : code.data ? (
-        <CodeSummary code={code.data} />
       ) : (
-        <>
-          <BackLink />
-          <Alert
-            type="warning"
-            showIcon
-            title="Code details unavailable"
-            description="This code could not be found in the code list. Open it from the Codes table or its owner's page. Who joined through it is listed below."
-          />
-        </>
+        <CodeSummary code={code.data} />
       )}
       <Redemptions codeId={id} />
     </Space>

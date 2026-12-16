@@ -33,10 +33,7 @@ export function UserReferralsCard({ userId }: { userId: string }) {
             <Descriptions.Item label="Their code">
               {referrals.data.code ? (
                 <Space size="small" wrap>
-                  <Link
-                    href={referralCodePath(referrals.data.code.id, referrals.data.code.code)}
-                    className="font-mono"
-                  >
+                  <Link href={referralCodePath(referrals.data.code.id)} className="font-mono">
                     {referrals.data.code.displayCode}
                   </Link>
                   <CodeStateTags code={referrals.data.code} />
@@ -71,8 +68,8 @@ export function UserReferralsCard({ userId }: { userId: string }) {
 }
 
 /**
- * A campaign code links to its page; a personal code is reached from the
- * inviter's own page, which links it with the lookup hint the code page needs.
+ * A campaign code links to its page; a personal code is reached through the
+ * inviter, whose own page links their code.
  */
 function ReferredBy({ referredBy }: { referredBy: NonNullable<AdminUserReferrals['referredBy']> }) {
   return (

@@ -9,7 +9,7 @@ import {
   codesQueryString,
   createCampaignCode,
   fetchRedemptions,
-  findReferralCode,
+  fetchReferralCode,
   grantSeats,
   revokeReferralCode,
   updateReferralCode,
@@ -106,33 +106,22 @@ describe('referrals API', () => {
     expect(call(4).body).toEqual({ userId: 'u_9', seats: 5 });
   });
 
-  describe('findReferralCode (no GET-by-id in the contract)', () => {
-    it('finds the row by searching for the hinted code', async () => {
-      const wanted = makeCode({ id: 'rc_7', kind: 'PERSONAL', code: '7KQ4M2XA' });
-      fetchMock.mockResolvedValueOnce(
-        json(200, { items: [makeCode({ id: 'rc_x' }), wanted], nextCursor: null }),
-      );
-      await expect(findReferralCode('rc_7', '7KQ4M2XA')).resolves.toEqual(wanted);
-      expect(call().url).toBe('/codes?q=7KQ4M2XA&limit=100');
-    });
+  it('reads one code from GET /codes/:id and surfaces a 404 as an ApiError', async () => {
+    const wanted = makeCode({ id: 'rc/7' });
+    fetchMock.mockResolvedValueOnce(json(200, wanted)).mockResolvedValueOnce(
+      json(404, {
+        type: 'urn:onset:error:NOT_FOUND',
+        code: 'NOT_FOUND',
+        status: 404,
+        title: 'Referral code not found',
+      }),
+    );
+    await expect(fetchReferralCode('rc/7')).resolves.toEqual(wanted);
+    expect(call()).toEqual({ url: '/codes/rc%2F7', method: 'GET', body: undefined });
 
-    it('without a hint pages through campaign codes until it finds the id', async () => {
-      const wanted = makeCode({ id: 'rc_9' });
-      fetchMock
-        .mockResolvedValueOnce(json(200, { items: [makeCode({ id: 'rc_1' })], nextCursor: 'c2' }))
-        .mockResolvedValueOnce(json(200, { items: [wanted], nextCursor: 'c3' }));
-      await expect(findReferralCode('rc_9')).resolves.toEqual(wanted);
-      expect(call(0).url).toBe('/codes?kind=CAMPAIGN&limit=100');
-      expect(call(1).url).toBe('/codes?kind=CAMPAIGN&cursor=c2&limit=100');
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it('resolves null when the list runs out', async () => {
-      fetchMock.mockImplementation(() =>
-        Promise.resolve(json(200, { items: [], nextCursor: null })),
-      );
-      await expect(findReferralCode('rc_404', 'NOPE')).resolves.toBeNull();
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
+    const err = await fetchReferralCode('rc_404').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

@@ -53,7 +53,7 @@ test('admin creates a campaign code, pauses, resumes and revokes it', async ({ p
   await form.getByLabel('Seats').fill('3');
   await form.getByRole('button', { name: 'Create code' }).click();
 
-  await expect(page).toHaveURL(/\/referrals\/codes\/[^/?]+\?code=/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/referrals\/codes\/[^/?]+$/, { timeout: 30_000 });
   const stored = code.replace(/-/g, '');
   await expect(page.getByTestId('code-title')).toContainText(stored);
   await expect(page.getByText('No one has joined with this code yet.')).toBeVisible();

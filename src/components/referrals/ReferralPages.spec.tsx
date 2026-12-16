@@ -9,6 +9,7 @@ import { ReferralCodesPage } from './ReferralCodesPage';
 import { activeReferralsTab } from './ReferralsTabs';
 import {
   ADMIN_SESSION,
+  errorJson,
   json,
   makeCode,
   makeRedemption,
@@ -133,13 +134,10 @@ describe('referral pages', () => {
   });
 
   describe('<ReferralCodeDetailPage>', () => {
-    it('shows the stats and who joined, finding the code by its hint', async () => {
+    it('shows the stats and who joined, reading the code by id', async () => {
       routeParams = { id: 'rc_p' };
-      params = new URLSearchParams('code=7KQ4M2XA');
       stubAdminApi(fetchMock, (url) => {
-        if (url === '/referrals/codes?q=7KQ4M2XA&limit=100') {
-          return json({ items: [PERSONAL], nextCursor: null });
-        }
+        if (url === '/referrals/codes/rc_p') return json(PERSONAL);
         if (url === '/referrals/codes/rc_p/redemptions') {
           return json({
             items: [
@@ -174,10 +172,12 @@ describe('referral pages', () => {
       expect(within(qualifiedRow).queryByText('Not yet')).not.toBeInTheDocument();
     });
 
-    it('still lists who joined when the code row cannot be found', async () => {
+    it('shows the 404 and still lists who joined when the code cannot be loaded', async () => {
       routeParams = { id: 'rc_gone' };
       stubAdminApi(fetchMock, (url) => {
-        if (url.startsWith('/referrals/codes?')) return json({ items: [], nextCursor: null });
+        if (url === '/referrals/codes/rc_gone') {
+          return errorJson(404, 'NOT_FOUND', 'Referral code not found');
+        }
         if (url === '/referrals/codes/rc_gone/redemptions') {
           return json({ items: [makeRedemption()], nextCursor: null });
         }
@@ -185,7 +185,9 @@ describe('referral pages', () => {
       });
       renderWithClient(<ReferralCodeDetailPage />);
 
-      expect(await screen.findByText('Code details unavailable')).toBeInTheDocument();
+      expect(await screen.findByText('Could not load this code')).toBeInTheDocument();
+      expect(screen.getByText('Referral code not found')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /All codes/ })).toHaveAttribute('href', '/referrals');
       expect(await screen.findByRole('link', { name: 'Omar Hassan' })).toBeInTheDocument();
     });
   });

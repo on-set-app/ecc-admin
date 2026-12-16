@@ -66,6 +66,10 @@ export function fetchReferralCodes(
   );
 }
 
+export function fetchReferralCode(id: string): Promise<AdminReferralCode> {
+  return apiRequest<AdminReferralCode>(`${BASE}/codes/${enc(id)}`);
+}
+
 export function fetchRedemptions(
   codeId: string,
   cursor?: string | null,
@@ -100,41 +104,6 @@ export function revokeReferralCode(
 
 export function grantSeats(input: SeatGrantInput): Promise<unknown> {
   return apiRequest<unknown>(`${BASE}/seat-grants`, { method: 'POST', body: input });
-}
-
-/** How far the code page will page through campaign codes to find one by id. */
-const FIND_SCAN_PAGES = 10;
-const FIND_SCAN_LIMIT = 100;
-
-/**
- * The contract has no GET /codes/:id. A code page finds its row by searching
- * for the code (the `?code=` hint every in-app link carries); without a hint
- * it pages through campaign codes, which an admin creates by hand and so are
- * few. Personal codes are reached from their owner's page, which links with
- * the hint. Resolves null when the row cannot be found.
- */
-export async function findReferralCode(
-  id: string,
-  hint?: string | null,
-): Promise<AdminReferralCode | null> {
-  if (hint) {
-    const { items } = await fetchReferralCodes({ q: hint }, null, FIND_SCAN_LIMIT);
-    const found = items.find((c) => c.id === id);
-    if (found) return found;
-  }
-  let cursor: string | null = null;
-  for (let page = 0; page < FIND_SCAN_PAGES; page += 1) {
-    const list: AdminReferralCodeList = await fetchReferralCodes(
-      { kind: 'CAMPAIGN' },
-      cursor,
-      FIND_SCAN_LIMIT,
-    );
-    const found = list.items.find((c) => c.id === id);
-    if (found) return found;
-    if (!list.nextCursor) return null;
-    cursor = list.nextCursor;
-  }
-  return null;
 }
 
 /** A row already in a cached list page, so opening a code from the table is instant. */
@@ -180,11 +149,11 @@ export function useReferralCodesQuery(filters: ReferralCodeFilters) {
   });
 }
 
-export function useReferralCodeQuery(id: string, hint?: string | null) {
+export function useReferralCodeQuery(id: string) {
   const client = useQueryClient();
   return useQuery({
     queryKey: REFERRAL_QUERY_KEYS.code(id),
-    queryFn: async () => (await findReferralCode(id, hint)) ?? cachedCode(client, id) ?? null,
+    queryFn: () => fetchReferralCode(id),
     initialData: () => cachedCode(client, id),
     // Cached rows are a starting point; the page still refreshes them.
     initialDataUpdatedAt: 0,

@@ -37,7 +37,7 @@ const columns: ColumnsType<AdminReferralCode> = [
     minWidth: 200,
     render: (_, c) => (
       <Space orientation="vertical" size={0}>
-        <Link href={referralCodePath(c.id, c.code)} className="font-mono">
+        <Link href={referralCodePath(c.id)} className="font-mono">
           {c.displayCode}
         </Link>
         <Typography.Text type="secondary" className="text-xs">
@@ -202,7 +202,7 @@ export function ReferralCodesPage() {
                 filters.q || filters.kind || filters.status ? 'No code matches.' : 'No codes yet.',
             }}
             onRow={(c) => ({
-              onClick: () => router.push(referralCodePath(c.id, c.code)),
+              onClick: () => router.push(referralCodePath(c.id)),
               style: { cursor: 'pointer' },
             })}
           />
@@ -218,7 +218,7 @@ export function ReferralCodesPage() {
       {creating && (
         <CodeFormModal
           onClose={() => setCreating(false)}
-          onSaved={(code) => router.push(referralCodePath(code.id, code.code))}
+          onSaved={(code) => router.push(referralCodePath(code.id))}
         />
       )}
     </Space>

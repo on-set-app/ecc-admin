@@ -53,7 +53,7 @@ describe('<UserReferralsCard>', () => {
 
     expect(await screen.findByRole('link', { name: 'ONSET-7KQ4M2XA' })).toHaveAttribute(
       'href',
-      '/referrals/codes/rc_p?code=7KQ4M2XA',
+      '/referrals/codes/rc_p',
     );
     expect(screen.getByRole('link', { name: 'Karim' })).toHaveAttribute('href', '/users/u_ref');
     expect(screen.getByText('via their personal code')).toBeInTheDocument();
