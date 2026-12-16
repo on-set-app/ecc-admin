@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntdApp } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,7 @@ import type {
 import { ProjectTypesPage } from './ProjectTypesPage';
 
 // Writes from the group cards: one card's write in flight holds every other
-// card's moves.
+// card's moves, and a duplicate a card action hits is named from a fresh list.
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: toastError } }));
@@ -64,6 +64,11 @@ const writes = () =>
       url: String(url).replace(API, ''),
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     }));
+
+const listReads = () =>
+  fetchMock.mock.calls.filter(
+    ([url, init]) => String(url) === API && (init?.method ?? 'GET') === 'GET',
+  ).length;
 
 /** A write that answers `view` only once `release` is called. */
 function heldWrite(view: ProjectTypeTaxonomyView) {
@@ -142,5 +147,36 @@ describe('project type card writes', () => {
     await waitFor(() => expect(live()).toHaveTextContent('Bee moved to position 1 of 3'));
 
     expect(writes().map((w) => w.url)).toEqual(['/groups-order']);
+  });
+
+  it('reloads the list when a restore clashes, and names the clash from it', async () => {
+    // Someone else added a live "Docs" with Podcast's Arabic label meanwhile.
+    const docs = item('pt_docs', 'Docs', 'بودكاست');
+    answerWrite = () =>
+      json(
+        {
+          code: 'PROJECT_TYPE_DUPLICATE',
+          status: 409,
+          title: 'Conflict',
+          params: { existingTypeId: 'pt_docs' },
+        },
+        409,
+      );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Podcast');
+    const before = listReads();
+    serverList = () => ({
+      revision: 8,
+      groups: [GENERAL, { ...BEE, types: [PODCAST, docs] }, CEE],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Restore Podcast' }));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('“Docs” already exists in Bee.'));
+    expect(listReads()).toBe(before + 1);
+    expect(
+      within((await screen.findByText('Docs')).closest('tr')!).getByText('DOCS'),
+    ).toBeVisible();
   });
 });
