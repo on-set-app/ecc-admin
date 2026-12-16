@@ -4,13 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
-import type { AdminVerificationProfile, AdminVerificationView } from '@/shared';
+import type { AdminVerificationProfile, AdminVerificationView, VerificationStatus } from '@/shared';
 
 import VerificationsPage from './page';
 
+// The page reads ?status= through useSearchParams; read it back from the
+// location so a test can move the URL the way back/forward would.
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock('react-hot-toast', () => ({
   default: { promise: (p: Promise<unknown>) => p, success: vi.fn(), error: vi.fn() },
@@ -22,6 +24,7 @@ vi.mock('@/lib/sound', async (importOriginal) => ({
 
 const API = 'http://localhost:3000/v1/admin/verifications';
 
+// Summaries as the backend's summarize() would compute them for each fixture.
 const NILE: AdminVerificationProfile = {
   kind: 'PRODUCER',
   id: 'pp-nile',
@@ -29,11 +32,22 @@ const NILE: AdminVerificationProfile = {
   photoUrl: null,
   dob: null,
   entityType: 'COMPANY',
+  // All three company documents are filed and pending.
+  verificationSummary: { state: 'PENDING', approvedAt: null, expiresAt: null, missingKinds: [] },
+};
+const DELTA: AdminVerificationProfile = {
+  kind: 'PRODUCER',
+  id: 'pp-delta',
+  displayName: 'Delta Ads',
+  photoUrl: null,
+  dob: null,
+  entityType: 'COMPANY',
+  // Tax ID pending, representative's ID rejected earlier, no registry filed.
   verificationSummary: {
-    state: 'PENDING',
+    state: 'REJECTED',
     approvedAt: null,
     expiresAt: null,
-    missingKinds: ['REPRESENTATIVE_ID'],
+    missingKinds: ['COMMERCIAL_REGISTRY', 'REPRESENTATIVE_ID'],
   },
 };
 const SARA: AdminVerificationProfile = {
@@ -43,12 +57,8 @@ const SARA: AdminVerificationProfile = {
   photoUrl: null,
   dob: null,
   entityType: 'INDIVIDUAL',
-  verificationSummary: {
-    state: 'NOT_SUBMITTED',
-    approvedAt: null,
-    expiresAt: null,
-    missingKinds: ['NATIONAL_ID', 'PASSPORT'],
-  },
+  // Her national ID is filed (through Didit) and pending.
+  verificationSummary: { state: 'PENDING', approvedAt: null, expiresAt: null, missingKinds: [] },
 };
 const MONA: AdminVerificationProfile = {
   kind: 'TALENT',
@@ -60,17 +70,23 @@ const MONA: AdminVerificationProfile = {
   verificationSummary: null,
 };
 
-let minute = 0;
+const talent = (n: number): AdminVerificationProfile => ({
+  ...MONA,
+  id: `tp-${n}`,
+  displayName: `Talent ${String(n).padStart(2, '0')}`,
+});
+
+let filed = 0;
 function verification(
   id: string,
   userId: string,
   profile: AdminVerificationProfile,
-  overrides: Partial<AdminVerificationView>,
+  overrides: Partial<AdminVerificationView> = {},
 ): AdminVerificationView {
-  minute += 1;
+  filed += 1;
   return {
     id,
-    kind: 'COMMERCIAL_REGISTRY',
+    kind: profile.kind === 'TALENT' ? 'NATIONAL_ID' : 'COMMERCIAL_REGISTRY',
     provider: 'MANUAL',
     providerEnvironment: null,
     providerStatus: null,
@@ -82,7 +98,7 @@ function verification(
     reviewedAt: null,
     reviewedBy: null,
     expiresAt: null,
-    createdAt: `2026-12-14T10:${String(minute).padStart(2, '0')}:00.000Z`,
+    createdAt: new Date(Date.UTC(2026, 11, 14, 10) + filed * 60_000).toISOString(),
     rejectionReason: null,
     referenceNumber: null,
     taxIdNumber: null,
@@ -98,21 +114,42 @@ function verification(
   };
 }
 
+const SARA_DIDIT = verification('v-sara-didit', 'u-sara', SARA, {
+  kind: 'NATIONAL_ID',
+  provider: 'DIDIT',
+  providerEnvironment: 'live',
+  providerStatus: 'In Review',
+  hasDocument: false,
+});
+
 // Oldest first, as the API sends it: Nile Films' documents are interleaved
 // with other applicants' and must come out together.
 const QUEUE: AdminVerificationView[] = [
   verification('v-registry', 'u-nile', NILE, { kind: 'COMMERCIAL_REGISTRY' }),
   verification('v-mona-id', 'u-mona', MONA, { kind: 'NATIONAL_ID' }),
-  verification('v-tax', 'u-nile', NILE, { kind: 'TAX_ID', taxIdNumber: '123456789' }),
-  verification('v-sara-didit', 'u-sara', SARA, {
-    kind: 'NATIONAL_ID',
-    provider: 'DIDIT',
-    providerEnvironment: 'live',
-    providerStatus: 'In Review',
-    hasDocument: false,
-  }),
+  verification('v-tax', 'u-nile', NILE, { kind: 'TAX_ID', taxIdNumber: '987654321' }),
+  SARA_DIDIT,
   verification('v-rep', 'u-nile', NILE, { kind: 'REPRESENTATIVE_ID' }),
+  verification('v-delta-tax', 'u-delta', DELTA, { kind: 'TAX_ID', taxIdNumber: '123456789' }),
 ];
+
+/**
+ * 22 applicants: Talent 01–18, Nile Films (whose first document is the 19th
+ * oldest row and whose other two are the newest), then Talent 19–21.
+ * Row-based paging at 20 rows would cut Nile's case in two.
+ */
+function longQueue(prefix: string): AdminVerificationView[] {
+  const row = (n: number) => verification(`${prefix}-t${n}`, `${prefix}-u${n}`, talent(n));
+  return [
+    ...Array.from({ length: 18 }, (_, i) => row(i + 1)),
+    verification(`${prefix}-nile-1`, `${prefix}-nile`, NILE, { kind: 'COMMERCIAL_REGISTRY' }),
+    row(19),
+    row(20),
+    row(21),
+    verification(`${prefix}-nile-2`, `${prefix}-nile`, NILE, { kind: 'TAX_ID' }),
+    verification(`${prefix}-nile-3`, `${prefix}-nile`, NILE, { kind: 'REPRESENTATIVE_ID' }),
+  ];
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -122,6 +159,8 @@ function json(body: unknown, status = 200): Response {
 }
 
 const fetchMock = vi.fn<typeof fetch>();
+/** What GET /admin/verifications?status=… answers, per status. */
+let queues: Partial<Record<VerificationStatus, AdminVerificationView[]>>;
 
 function writes() {
   return fetchMock.mock.calls
@@ -132,35 +171,45 @@ function writes() {
     }));
 }
 
+const listReads = () =>
+  fetchMock.mock.calls.filter(([url]) => String(url).startsWith(`${API}?`)).length;
+
 function renderPage() {
-  render(
-    <QueryClientProvider client={createQueryClient()}>
+  const client = createQueryClient();
+  const ui = () => (
+    <QueryClientProvider client={client}>
       <VerificationsPage />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(ui());
+  return { rerender: () => rerender(ui()) };
 }
 
 function bodyRows(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('tbody tr.ant-table-row'));
 }
 
-async function openRow(text: string) {
-  await screen.findByText('Nile Films');
-  const target = bodyRows().find((tr) => within(tr).queryByText(text));
-  if (!target) throw new Error(`no row with ${text}`);
-  // Click the Kind cell, not the merged applicant cell (it belongs to the first row).
-  await userEvent.click(within(target).getByText(text));
+/** Opens the first row that shows every one of `texts`, by clicking the last one. */
+async function openRow(...texts: string[]) {
+  await waitFor(() => expect(bodyRows().length).toBeGreaterThan(0));
+  const target = bodyRows().find((tr) => texts.every((t) => within(tr).queryByText(t)));
+  if (!target) throw new Error(`no row with ${texts.join(' + ')}`);
+  await userEvent.click(within(target).getByText(texts[texts.length - 1]));
   return screen.findByRole('dialog');
 }
 
 describe('/verifications', () => {
   beforeEach(() => {
-    minute = 0;
+    window.history.replaceState(null, '', '/verifications');
+    queues = { PENDING: QUEUE };
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      if (method === 'GET' && url.startsWith(`${API}?`)) return json(QUEUE);
+      if (method === 'GET' && url.startsWith(`${API}?`)) {
+        const status = new URL(url).searchParams.get('status') as VerificationStatus;
+        return json(queues[status] ?? []);
+      }
       if (method === 'GET' && url.includes('/document?side=')) {
         return json({
           url: 'https://files.example/doc.jpg',
@@ -178,17 +227,18 @@ describe('/verifications', () => {
     renderPage();
     await screen.findByText('Nile Films');
 
-    const kinds = bodyRows().map((tr) => tr.querySelectorAll('td')[1]?.textContent);
+    const rows = bodyRows();
+    expect(rows).toHaveLength(6);
     // Nile Films' first row carries the merged applicant cell, so its Kind is
     // the 2nd cell there; on the group's other rows the Kind cell comes first.
-    expect(bodyRows()).toHaveLength(5);
-    expect(kinds[0]).toBe('Commercial registry');
-    expect(bodyRows()[1].querySelector('td')?.textContent).toBe('Tax ID');
-    expect(bodyRows()[2].querySelector('td')?.textContent).toBe("Representative's ID");
-    expect(kinds[3]).toBe('National ID'); // Mona
-    expect(kinds[4]).toBe('National ID'); // Sara (Didit)
+    expect(rows[0].querySelectorAll('td')[1]?.textContent).toBe('Commercial registry');
+    expect(rows[1].querySelector('td')?.textContent).toBe('Tax ID');
+    expect(rows[2].querySelector('td')?.textContent).toBe("Representative's ID");
+    expect(within(rows[3]).getByText('Mona Adel')).toBeInTheDocument();
+    expect(within(rows[4]).getByText('Sara Productions')).toBeInTheDocument();
+    expect(within(rows[5]).getByText('Delta Ads')).toBeInTheDocument();
 
-    const nileCell = bodyRows()[0].querySelector('td')!;
+    const nileCell = rows[0].querySelector('td')!;
     expect(nileCell).toHaveAttribute('rowspan', '3');
     expect(within(nileCell).getByText('Nile Films')).toBeInTheDocument();
     expect(within(nileCell).getByText(/3 documents/)).toBeInTheDocument();
@@ -196,23 +246,26 @@ describe('/verifications', () => {
     expect(within(nileCell).getByText('Verification pending')).toBeInTheDocument();
     expect(screen.getAllByText('Nile Films')).toHaveLength(1);
 
-    const saraCell = bodyRows()[4].querySelector('td')!;
+    const saraCell = rows[4].querySelector('td')!;
     expect(within(saraCell).getByText('Individual')).toBeInTheDocument();
-    expect(within(saraCell).getByText('Verification not submitted')).toBeInTheDocument();
+    expect(within(saraCell).getByText('Verification pending')).toBeInTheDocument();
+    expect(within(rows[5]).getByText('Verification rejected')).toBeInTheDocument();
     // Talents have no business verification.
-    expect(within(bodyRows()[3]).queryByTestId('producer-case-tags')).not.toBeInTheDocument();
+    expect(within(rows[3]).queryByTestId('producer-case-tags')).not.toBeInTheDocument();
   });
 
   it('shows the tax registration number and the whole case in the drawer', async () => {
     renderPage();
-    const drawer = await openRow('Tax ID');
+    const drawer = await openRow('Delta Ads', 'Tax ID');
 
     expect(within(drawer).getByText('Tax registration no.')).toBeInTheDocument();
     expect(within(drawer).getByText('123-456-789')).toBeInTheDocument();
     const producerCase = within(drawer).getByTestId('producer-case');
     expect(within(producerCase).getByText('Company')).toBeInTheDocument();
-    expect(within(producerCase).getByText('Pending')).toBeInTheDocument();
-    expect(within(producerCase).getByText(/Still needs: Representative's ID/)).toBeInTheDocument();
+    expect(within(producerCase).getByText('Rejected')).toBeInTheDocument();
+    expect(
+      within(producerCase).getByText(/Still needs: Commercial registry · Representative's ID/),
+    ).toBeInTheDocument();
   });
 
   it("reads the representative's ID back side through ?side=back", async () => {
@@ -239,6 +292,73 @@ describe('/verifications', () => {
     expect(
       within(drawer).getByText(/Approve unlocks once Didit has passed this identity check/),
     ).toBeInTheDocument();
+  });
+
+  it('the open drawer follows the live row: Refresh picks up a Didit pass', async () => {
+    renderPage();
+    const drawer = await openRow('Sara Productions');
+    expect(within(drawer).getByRole('button', { name: /approve/i })).toBeDisabled();
+
+    queues.PENDING = QUEUE.map((v) =>
+      v.id === SARA_DIDIT.id ? { ...v, providerStatus: 'Approved' } : v,
+    );
+    const reads = listReads();
+    await userEvent.click(screen.getByRole('button', { name: /refresh/i }));
+
+    await waitFor(() => expect(listReads()).toBe(reads + 1));
+    await waitFor(() =>
+      expect(within(drawer).getByRole('button', { name: /approve/i })).toBeEnabled(),
+    );
+  });
+
+  it('reopening a row refetches it', async () => {
+    renderPage();
+    let drawer = await openRow('Sara Productions');
+    expect(within(drawer).getByRole('button', { name: /approve/i })).toBeDisabled();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    queues.PENDING = QUEUE.map((v) =>
+      v.id === SARA_DIDIT.id ? { ...v, providerStatus: 'Approved' } : v,
+    );
+    drawer = await openRow('Sara Productions');
+
+    await waitFor(() =>
+      expect(within(drawer).getByRole('button', { name: /approve/i })).toBeEnabled(),
+    );
+  });
+
+  it("credits the admin, not Didit, with a producer's decided Didit row", async () => {
+    window.history.replaceState(null, '', '/verifications?status=APPROVED');
+    queues = {
+      APPROVED: [
+        {
+          ...SARA_DIDIT,
+          status: 'APPROVED',
+          providerStatus: 'Approved',
+          reviewedAt: '2026-12-15T09:00:00.000Z',
+          reviewedBy: 'adm-1',
+          reviewer: { userId: 'adm-1', email: 'ops@on-set.app', fullName: 'Ops Admin' },
+        },
+        verification('v-mona-didit', 'u-mona', MONA, {
+          provider: 'DIDIT',
+          providerEnvironment: 'live',
+          providerStatus: 'Approved',
+          status: 'APPROVED',
+          reviewedAt: '2026-12-15T09:00:00.000Z',
+        }),
+      ],
+    };
+    renderPage();
+
+    let drawer = await openRow('Sara Productions');
+    expect(within(drawer).getByText(/by ops@on-set\.app$/)).toBeInTheDocument();
+    expect(within(drawer).queryByText(/by Didit$/)).not.toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    drawer = await openRow('Mona Adel');
+    expect(within(drawer).getByText(/by Didit$/)).toBeInTheDocument();
   });
 
   it('approves a personal ID without a reference number', async () => {
@@ -268,5 +388,47 @@ describe('/verifications', () => {
         { url: '/v-registry/approve', body: { referenceNumber: 'CR-4471' } },
       ]),
     );
+  });
+
+  describe('paging', () => {
+    const kinds = () => bodyRows().map((tr) => tr.textContent ?? '');
+
+    it("pages by applicant and never splits a producer's case", async () => {
+      queues = { PENDING: longQueue('p') };
+      renderPage();
+      await screen.findByText('Nile Films');
+
+      expect(screen.getByText('22 applicants')).toBeInTheDocument();
+      // Page 1 holds 20 applicants: Talent 01–19 and all three of Nile Films' documents.
+      expect(bodyRows()).toHaveLength(22);
+      const nileRow = bodyRows().find((tr) => within(tr).queryByText('Nile Films'))!;
+      expect(nileRow.querySelector('td')).toHaveAttribute('rowspan', '3');
+      expect(kinds().filter((k) => /Tax ID|Representative's ID/.test(k))).toHaveLength(2);
+
+      await userEvent.click(screen.getByTitle('2'));
+
+      await waitFor(() => expect(bodyRows()).toHaveLength(2));
+      expect(screen.queryByText('Nile Films')).not.toBeInTheDocument();
+      expect(screen.getByText('Talent 20')).toBeInTheDocument();
+      expect(screen.getByText('Talent 21')).toBeInTheDocument();
+    });
+
+    it('starts again at page 1 when the status in the URL changes (back/forward)', async () => {
+      queues = {
+        PENDING: longQueue('p'),
+        REJECTED: longQueue('r').map((v) => ({ ...v, status: 'REJECTED' as const })),
+      };
+      const { rerender } = renderPage();
+      await screen.findByText('Nile Films');
+      await userEvent.click(screen.getByTitle('2'));
+      await waitFor(() => expect(bodyRows()).toHaveLength(2));
+
+      window.history.pushState(null, '', '/verifications?status=REJECTED');
+      rerender();
+
+      await waitFor(() => expect(bodyRows()).toHaveLength(22));
+      expect(screen.getByText('Nile Films')).toBeInTheDocument();
+      expect(document.querySelector('.ant-pagination-item-active')).toHaveTextContent('1');
+    });
   });
 });

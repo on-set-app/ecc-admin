@@ -6,6 +6,7 @@ import type { AdminVerificationView, VerificationKind } from '@/shared';
 import {
   ALREADY_DECIDED_COPY,
   approveInputFor,
+  decidedByLabel,
   DECISION_BLOCKED_COPY,
   decisionAvailability,
   isFiledByProducer,
@@ -151,5 +152,28 @@ describe('verificationDecisionErrorMessage', () => {
   it("passes the Didit guard's own reason through", () => {
     const reason = 'Wait until Didit has passed this identity check before approving it.';
     expect(verificationDecisionErrorMessage(new ApiError(409, 'HTTP_409', reason))).toBe(reason);
+  });
+});
+
+describe('decidedByLabel', () => {
+  const reviewer = { userId: 'adm-1', email: 'ops@on-set.app', fullName: 'Ops Admin' };
+
+  it("names the admin who decided a producer's Didit row, not Didit", () => {
+    expect(decidedByLabel({ provider: 'DIDIT', reviewer })).toBe('ops@on-set.app');
+    expect(decidedByLabel({ provider: 'DIDIT', reviewer: { ...reviewer, email: null } })).toBe(
+      'Ops Admin',
+    );
+    expect(
+      decidedByLabel({
+        provider: 'DIDIT',
+        reviewer: { userId: 'adm-1', email: null, fullName: null },
+      }),
+    ).toBe('adm-1');
+  });
+
+  it('falls back to Didit only when no admin decided', () => {
+    expect(decidedByLabel({ provider: 'DIDIT', reviewer: null })).toBe('Didit');
+    expect(decidedByLabel({ provider: 'MANUAL', reviewer: null })).toBe('an admin');
+    expect(decidedByLabel({ provider: 'MANUAL', reviewer })).toBe('ops@on-set.app');
   });
 });

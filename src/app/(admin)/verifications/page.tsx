@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
   Alert,
   Avatar,
@@ -33,6 +33,7 @@ import {
 import { reasonRules } from '@/components/moderation/reasonRules';
 import {
   approveInputFor,
+  decidedByLabel,
   decisionAvailability,
   isFiledByProducer,
   referenceNumberUse,
@@ -85,16 +86,28 @@ function VerificationsQueue() {
     params.get('status') === ALL_FILTER
       ? undefined
       : (readEnumParam(params, 'status', VerificationStatusValues) ?? DEFAULT_STATUS);
-  const [page, setPage] = useState(1);
-  const setStatus = (v: string) => {
-    setPage(1);
+  const setStatus = (v: string) =>
     router.replace(withParams(PATH, params, { status: v === DEFAULT_STATUS ? undefined : v }));
-  };
-  const [selected, setSelected] = useState<AdminVerificationView | null>(null);
+  // The page belongs to the status it was chosen under, so any status change
+  // (the Select, or back/forward through the URL) starts again at page 1.
+  const statusKey = status ?? ALL_FILTER;
+  const [paging, setPaging] = useState({ statusKey, page: 1 });
+  const page = paging.statusKey === statusKey ? paging.page : 1;
+  const setPage = (next: number) => setPaging({ statusKey, page: next });
+  // The drawer shows the row as the queue holds it NOW (a Didit result or
+  // another reviewer's decision may land after it opened), falling back to
+  // the row as it was clicked once the queue no longer holds it.
+  const [picked, setPicked] = useState<AdminVerificationView | null>(null);
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null);
   const [approveForm] = Form.useForm<ApproveVerificationInput>();
   const [rejectForm] = Form.useForm<RejectVerificationInput>();
   const list = useAdminVerificationsQuery(status);
+  const selected = picked ? (list.data?.find((v) => v.id === picked.id) ?? picked) : null;
+  const openRow = (v: AdminVerificationView) => {
+    setPicked(v);
+    // Reopening a row must show its current state (e.g. a Didit pass).
+    void list.refetch();
+  };
   // Round 4 set 2: one applicant's documents together (a producer's case is
   // several documents judged as one), applicants oldest first.
   const groups = useMemo(() => groupByApplicant(list.data ?? []), [list.data]);
@@ -188,7 +201,7 @@ function VerificationsQueue() {
 
   const closeAll = () => {
     setDecision(null);
-    setSelected(null);
+    setPicked(null);
   };
 
   // QA 2026-11-02: a 409 means the row moved on (another reviewer decided
@@ -240,16 +253,25 @@ function VerificationsQueue() {
         <Typography.Title level={3} className="!mb-0">
           Verifications
         </Typography.Title>
-        <Select<string>
-          aria-label="Status"
-          value={status ?? ALL_FILTER}
-          onChange={setStatus}
-          style={{ width: 180 }}
-          options={[
-            { value: ALL_FILTER, label: 'All statuses' },
-            ...enumOptions(VerificationStatusValues),
-          ]}
-        />
+        <Space>
+          <Button
+            icon={<ReloadOutlined />}
+            loading={list.isFetching}
+            onClick={() => void list.refetch()}
+          >
+            Refresh
+          </Button>
+          <Select<string>
+            aria-label="Status"
+            value={status ?? ALL_FILTER}
+            onChange={setStatus}
+            style={{ width: 180 }}
+            options={[
+              { value: ALL_FILTER, label: 'All statuses' },
+              ...enumOptions(VerificationStatusValues),
+            ]}
+          />
+        </Space>
       </div>
       <Typography.Text type="secondary">
         Oldest first. Each applicant&apos;s documents are grouped together.
@@ -269,7 +291,7 @@ function VerificationsQueue() {
         loading={list.isLoading}
         pagination={false}
         size="middle"
-        onRow={(v) => ({ onClick: () => setSelected(v), style: { cursor: 'pointer' } })}
+        onRow={(v) => ({ onClick: () => openRow(v), style: { cursor: 'pointer' } })}
       />
       {groups.length > GROUPS_PER_PAGE && (
         <Pagination
@@ -311,13 +333,7 @@ function VerificationsQueue() {
               </Descriptions.Item>
               {selected.reviewedAt && (
                 <Descriptions.Item label="Decided">
-                  {formatDateTime(selected.reviewedAt)} by{' '}
-                  {selected.provider === 'DIDIT'
-                    ? 'Didit'
-                    : (selected.reviewer?.email ??
-                      selected.reviewer?.fullName ??
-                      selected.reviewer?.userId ??
-                      'an admin')}
+                  {formatDateTime(selected.reviewedAt)} by {decidedByLabel(selected)}
                 </Descriptions.Item>
               )}
               {selected.note && <Descriptions.Item label="Note">{selected.note}</Descriptions.Item>}

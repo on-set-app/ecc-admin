@@ -23,6 +23,8 @@ export const PROJECT_QUERY_KEYS = {
   all: ['admin', 'projects'] as const,
   list: (filters: ProjectListFilters) =>
     ['admin', 'projects', 'list', filters.status ?? 'all', filters.hidden ?? 'any'] as const,
+  /** Every project's review view (prefix of `review`). */
+  reviews: ['admin', 'projects', 'review'] as const,
   review: (id: string) => ['admin', 'projects', 'review', id] as const,
 };
 

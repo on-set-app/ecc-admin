@@ -112,6 +112,16 @@ export function approveInputFor(
   return referenceNumber ? { referenceNumber } : {};
 }
 
+/**
+ * Who decided a row. Admins now decide producers' Didit rows too, and then the
+ * backend records the admin (`reviewer`); only a row with no reviewer was
+ * decided by Didit's own signed result.
+ */
+export function decidedByLabel(v: Pick<AdminVerificationView, 'provider' | 'reviewer'>): string {
+  if (v.reviewer) return v.reviewer.email ?? v.reviewer.fullName ?? v.reviewer.userId;
+  return v.provider === 'DIDIT' ? 'Didit' : 'an admin';
+}
+
 export const ALREADY_DECIDED_COPY =
   'This verification was already decided — the list is refreshed.';
 
