@@ -89,6 +89,9 @@ function ReportsQueue() {
   const [picked, setPicked] = useState<AdminReportView | null>(null);
   /** A link the admin closed: gone at once, before the URL catches up. */
   const [dismissedLink, setDismissedLink] = useState<string | null>(null);
+  // Once the URL has dropped the link, forget the dismissal, so the same link
+  // opens again later (Back, or following it a second time).
+  if (linkedId === null && dismissedLink !== null) setDismissedLink(null);
   const activeLink = linkedId !== dismissedLink ? linkedId : null;
   const [resolveOpen, setResolveOpen] = useState(false);
   const [resolveForm] = Form.useForm<ResolveReportInput>();

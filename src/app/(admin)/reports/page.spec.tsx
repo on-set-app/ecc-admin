@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -266,6 +266,21 @@ describe('/reports', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(new URLSearchParams(window.location.search).get('report')).toBe(LATER.id);
       expect(replace).toHaveBeenLastCalledWith('/reports?status=ALL');
+    });
+
+    it('opens the same link again once the URL has dropped it (Back after closing)', async () => {
+      window.history.replaceState(null, '', reportPath(LATER.id));
+      const user = userEvent.setup();
+      renderPage();
+      const drawer = await screen.findByRole('dialog');
+
+      await user.click(within(drawer).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(new URLSearchParams(window.location.search).has('report')).toBe(false);
+
+      // Back to the linked URL, on the same mounted page.
+      act(() => replace(reportPath(LATER.id)));
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Lotus Pictures');
     });
 
     it('says so when no report has the linked id', async () => {
