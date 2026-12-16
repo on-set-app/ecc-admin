@@ -17,7 +17,9 @@ import {
   type CreateCampaignCodeInput,
   type ReferralCodeFilters,
   type ReferralSettings,
+  REVOKE_MAX_CALLS,
   type RevokeReferralCodeInput,
+  type RevokeReferralCodeResult,
   type SeatGrantInput,
   type UpdateReferralCodeInput,
   type UpdateReferralSettingsInput,
@@ -95,11 +97,32 @@ export function updateReferralCode(
 export function revokeReferralCode(
   id: string,
   input: RevokeReferralCodeInput,
-): Promise<AdminReferralCode> {
-  return apiRequest<AdminReferralCode>(`${BASE}/codes/${enc(id)}/revoke`, {
+): Promise<RevokeReferralCodeResult> {
+  return apiRequest<RevokeReferralCodeResult>(`${BASE}/codes/${enc(id)}/revoke`, {
     method: 'POST',
     body: input,
   });
+}
+
+/**
+ * Revokes the code and, when asked, keeps calling revoke until every user who joined
+ * through it is suspended (or the safety cap is hit). `suspended` is the total.
+ */
+export async function revokeReferralCodeFully(
+  id: string,
+  input: RevokeReferralCodeInput,
+): Promise<RevokeReferralCodeResult> {
+  let result = await revokeReferralCode(id, input);
+  let suspended = result.suspended;
+  for (
+    let calls = 1;
+    input.suspendUsers && result.remaining > 0 && calls < REVOKE_MAX_CALLS;
+    calls++
+  ) {
+    result = await revokeReferralCode(id, input);
+    suspended += result.suspended;
+  }
+  return { ...result, suspended };
 }
 
 export function grantSeats(input: SeatGrantInput): Promise<unknown> {
@@ -211,10 +234,10 @@ export function useRevokeReferralCodeMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: RevokeReferralCodeInput }) =>
-      revokeReferralCode(id, input),
-    onSuccess: (code, { id, input }) =>
+      revokeReferralCodeFully(id, input),
+    onSuccess: (result, { id, input }) =>
       Promise.all([
-        changed(code),
+        changed(result.code),
         client.invalidateQueries({ queryKey: REFERRAL_QUERY_KEYS.redemptions(id) }),
         // Suspensions show on the users' own pages and in the users list.
         input.suspendUsers

@@ -89,6 +89,19 @@ export interface RevokeReferralCodeInput {
   reason: string;
 }
 
+/**
+ * POST /codes/:id/revoke answer. The backend suspends at most a batch of users per call;
+ * `remaining` > 0 means call revoke again with the same body to continue.
+ */
+export interface RevokeReferralCodeResult {
+  code: AdminReferralCode;
+  suspended: number;
+  remaining: number;
+}
+
+/** Safety cap on revoke calls in one go (the backend suspends up to 500 users per call). */
+export const REVOKE_MAX_CALLS = 40;
+
 /** One row of GET /codes/:id/redemptions, and of a user's invitees. */
 export interface AdminReferralRedemption {
   id: string;

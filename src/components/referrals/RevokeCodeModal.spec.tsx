@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setSession } from '@/stores/session';
 
-import { confirmsCode, REVOKE_EFFECT_COPY, RevokeCodeModal } from './RevokeCodeModal';
+import {
+  confirmsCode,
+  REVOKE_EFFECT_COPY,
+  RevokeCodeModal,
+  revokeDoneMessage,
+  revokePartialMessage,
+} from './RevokeCodeModal';
 import {
   ADMIN_SESSION,
   json,
@@ -40,7 +46,7 @@ describe('<RevokeCodeModal>', () => {
     vi.stubGlobal('fetch', fetchMock);
     stubAdminApi(fetchMock, (url, init) =>
       url === '/referrals/codes/rc_5/revoke' && init?.method === 'POST'
-        ? json({ ...CODE, status: 'REVOKED' })
+        ? json({ code: { ...CODE, status: 'REVOKED' }, suspended: 12, remaining: 0 })
         : // The success path refreshes lists; answer them empty.
           json({ items: [], nextCursor: null }),
     );
@@ -85,5 +91,22 @@ describe('<RevokeCodeModal>', () => {
       ]),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+});
+
+describe('revoke messages', () => {
+  const code = { displayCode: 'ONSET-AUCTHEATRE' };
+
+  it('counts the suspended people', () => {
+    expect(revokeDoneMessage(code, true, { suspended: 1 })).toBe(
+      'ONSET-AUCTHEATRE revoked; 1 person suspended',
+    );
+    expect(revokeDoneMessage(code, false, { suspended: 0 })).toBe('ONSET-AUCTHEATRE revoked');
+  });
+
+  it('says how many are left when the cap is hit', () => {
+    expect(revokePartialMessage(code, { suspended: 20000, remaining: 3 })).toMatch(
+      /20000 people suspended and 3 people not suspended yet/,
+    );
   });
 });

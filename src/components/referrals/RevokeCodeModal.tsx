@@ -6,7 +6,11 @@ import toast from 'react-hot-toast';
 import { useRevokeReferralCodeMutation } from '@/api/referrals';
 import { reasonRules } from '@/components/moderation/reasonRules';
 import { errorText, isConflict } from '@/lib/errors';
-import { normalizeReferralCode, type AdminReferralCode } from '@/lib/referrals';
+import {
+  normalizeReferralCode,
+  type AdminReferralCode,
+  type RevokeReferralCodeResult,
+} from '@/lib/referrals';
 import { SUSPENSION_REASON_MAX_LENGTH, SUSPENSION_REASON_MIN_LENGTH } from '@/shared';
 
 interface RevokeFormValues {
@@ -21,6 +25,25 @@ export const REVOKE_EFFECT_COPY =
 /** Typing the code back is the strong confirmation; spacing, case and ONSET- are forgiven. */
 export function confirmsCode(typed: string | undefined, code: Pick<AdminReferralCode, 'code'>) {
   return typed !== undefined && typed.trim() !== '' && normalizeReferralCode(typed) === code.code;
+}
+
+const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
+export function revokeDoneMessage(
+  code: Pick<AdminReferralCode, 'displayCode'>,
+  suspendUsers: boolean,
+  result: Pick<RevokeReferralCodeResult, 'suspended'>,
+) {
+  return suspendUsers
+    ? `${code.displayCode} revoked; ${people(result.suspended)} suspended`
+    : `${code.displayCode} revoked`;
+}
+
+export function revokePartialMessage(
+  code: Pick<AdminReferralCode, 'displayCode'>,
+  result: Pick<RevokeReferralCodeResult, 'suspended' | 'remaining'>,
+) {
+  return `${code.displayCode} revoked; ${people(result.suspended)} suspended and ${people(result.remaining)} not suspended yet (more than one revoke run can handle).`;
 }
 
 interface RevokeCodeModalProps {
@@ -39,15 +62,15 @@ export function RevokeCodeModal({ code, onClose }: RevokeCodeModalProps) {
     const values = await form.validateFields().catch(() => null);
     if (!values || !confirmsCode(values.confirmCode, code)) return;
     try {
-      await revoke.mutateAsync({
+      const result = await revoke.mutateAsync({
         id: code.id,
         input: { suspendUsers: values.suspendUsers, reason: values.reason.trim() },
       });
-      toast.success(
-        values.suspendUsers
-          ? `${code.displayCode} revoked; everyone who joined through it is suspended`
-          : `${code.displayCode} revoked`,
-      );
+      if (values.suspendUsers && result.remaining > 0) {
+        toast.error(revokePartialMessage(code, result));
+      } else {
+        toast.success(revokeDoneMessage(code, values.suspendUsers, result));
+      }
       onClose();
     } catch (error: unknown) {
       toast.error(errorText(error));

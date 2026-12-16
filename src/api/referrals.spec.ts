@@ -12,6 +12,7 @@ import {
   fetchReferralCode,
   grantSeats,
   revokeReferralCode,
+  revokeReferralCodeFully,
   updateReferralCode,
 } from './referrals';
 
@@ -104,6 +105,27 @@ describe('referrals API', () => {
       body: { allTalents: true, seats: 2 },
     });
     expect(call(4).body).toEqual({ userId: 'u_9', seats: 5 });
+  });
+
+  it('keeps calling revoke until every user is suspended, and totals the count', async () => {
+    const answers = [
+      { code: makeCode({ status: 'REVOKED' }), suspended: 500, remaining: 120 },
+      { code: makeCode({ status: 'REVOKED' }), suspended: 120, remaining: 0 },
+    ];
+    fetchMock.mockImplementation(() => Promise.resolve(json(200, answers.shift())));
+    const result = await revokeReferralCodeFully('rc_1', { suspendUsers: true, reason: 'Leaked' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.suspended).toBe(620);
+    expect(result.remaining).toBe(0);
+    expect(result.code.status).toBe('REVOKED');
+  });
+
+  it('calls revoke once when nobody is to be suspended', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json(200, { code: makeCode(), suspended: 0, remaining: 0 })),
+    );
+    await revokeReferralCodeFully('rc_1', { suspendUsers: false, reason: 'Ended' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('reads one code from GET /codes/:id and surfaces a 404 as an ApiError', async () => {
