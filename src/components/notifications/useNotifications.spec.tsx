@@ -28,6 +28,7 @@ const item = (kind: ActivityItem['kind'], at: string): ActivityItem => ({
   target: 'Crossroads',
   action: null,
   tag: null,
+  typeKey: null,
   subject: null,
 });
 const feed = (...items: ActivityItem[]): ActivityFeed => ({ items, nextBefore: null });

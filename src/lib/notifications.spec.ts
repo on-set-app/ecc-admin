@@ -20,6 +20,7 @@ const item = (kind: ActivityItem['kind'], at: string, id = `${kind}:${at}`): Act
   target: null,
   action: null,
   tag: null,
+  typeKey: null,
   subject: null,
 });
 

@@ -45,6 +45,7 @@ const PROJECT: ProjectView = {
   producerId: 'pp-nile',
   title: 'Crossroads',
   type: 'FILM',
+  typeKey: 'FILM',
   description: 'A feature shot in Cairo.',
   city: 'Cairo',
   governorate: 'Cairo',
