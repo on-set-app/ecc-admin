@@ -26,10 +26,13 @@ export function producerStateText(state: ProducerVerificationState): string {
 }
 
 /**
- * `missingKinds` lists every kind that would meet each unmet requirement, so
- * an individual's ["NATIONAL_ID", "PASSPORT"] means one of the two. Read it
- * back as requirements ("National ID or Passport") using the entity type's
- * PRODUCER_REQUIRED_KINDS; a kind that fits no requirement is listed alone.
+ * `missingKinds` lists every kind that would meet each unmet requirement.
+ * Since the owner's decision of 2026-12-17 a producer needs only the ID, so
+ * it is at most ["REPRESENTATIVE_ID"] (company) or ["NATIONAL_ID"]
+ * (individual); the registry, tax card, licence, agency credentials and
+ * passport are optional and never listed. Read it back as requirements using
+ * the entity type's PRODUCER_REQUIRED_KINDS (a requirement with several kinds
+ * reads "A or B"); a kind that fits no requirement is listed alone.
  */
 export function missingRequirementLabels(
   missingKinds: readonly VerificationKind[],
