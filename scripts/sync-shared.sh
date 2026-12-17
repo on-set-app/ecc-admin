@@ -13,6 +13,13 @@ FILES=(
   taxonomy/egypt.ts
   taxonomy/skills.ts
   taxonomy/skill-taxonomy.ts
+  taxonomy/categories.ts
+  taxonomy/block-reasons.ts
+  taxonomy/attributes.ts
+  taxonomy/producer-account-groups.ts
+  taxonomy/producer-account-types.ts
+  taxonomy/project-types.ts
+  taxonomy/project-type-seed.ts
   dto/common.ts
   dto/name.ts
   dto/auth.ts
@@ -28,6 +35,9 @@ FILES=(
   dto/media.ts
   dto/project.ts
   dto/admin-metrics.ts
+  dto/admin-talent-block.ts
+  dto/producer.ts
+  dto/talent.ts
 )
 for f in "${FILES[@]}"; do
   mkdir -p "$DST/$(dirname "$f")"

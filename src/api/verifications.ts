@@ -11,6 +11,7 @@ import type {
 } from '@/shared';
 
 import { DecisionCues, useDecisionFeedback } from './decisionFeedback';
+import { PROJECT_QUERY_KEYS } from './projects';
 
 // /v1/admin/verifications — identity/credential review queue. Bare array,
 // filtered by status. Documents are NEVER in the list: each read mints a
@@ -39,9 +40,20 @@ export function fetchVerificationDocument(
   );
 }
 
+/**
+ * After a decision: the queue, and every project review — round 4 set 2's
+ * review view carries the producer's verificationSummary and the first-publish
+ * gate, which a verification decision can change. The review key is per
+ * project, not per producer, so all of them go stale; only a mounted one
+ * refetches at once.
+ */
 function useInvalidateVerifications() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: VERIFICATION_QUERY_KEYS.all });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: VERIFICATION_QUERY_KEYS.all }),
+      queryClient.invalidateQueries({ queryKey: PROJECT_QUERY_KEYS.reviews }),
+    ]);
 }
 
 export function useApproveVerificationMutation() {

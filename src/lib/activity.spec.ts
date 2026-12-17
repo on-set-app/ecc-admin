@@ -12,6 +12,7 @@ const item = (overrides: Partial<ActivityItem>): ActivityItem => ({
   target: null,
   action: null,
   tag: null,
+  typeKey: null,
   subject: null,
   ...overrides,
 });

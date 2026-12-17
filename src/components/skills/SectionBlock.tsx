@@ -6,8 +6,10 @@ import { App, Button } from 'antd';
 import {
   LEVEL_SCALE_LABELS,
   levelLadder,
+  levelScaleOf,
   movedMessage,
   moveId,
+  NO_LEVEL_SCALE_LABEL,
   sectionHeading,
 } from '@/lib/skillTaxonomy';
 import type { SkillGroupView, SkillSectionView } from '@/shared/taxonomy/skill-taxonomy';
@@ -26,7 +28,7 @@ interface SectionBlockProps {
 
 /** One section of a group: its heading, level scale and skills. */
 export function SectionBlock({ group, section, index }: SectionBlockProps) {
-  const { openEditor, announce } = useSkills();
+  const { taxonomy, openEditor, announce } = useSkills();
   const { run, pending } = useTaxonomyAction();
   const { modal } = App.useApp();
 
@@ -68,8 +70,8 @@ export function SectionBlock({ group, section, index }: SectionBlockProps) {
           <span className={`${styles.sectionSlate} slate-caps`}>
             {count} skill{count === 1 ? '' : 's'} ·{' '}
             {section.levels
-              ? `${LEVEL_SCALE_LABELS[section.levels]}: ${levelLadder(section.levels)}`
-              : 'No levels'}
+              ? `${LEVEL_SCALE_LABELS[section.levels]}: ${levelLadder(levelScaleOf(taxonomy, section.levels))}`
+              : NO_LEVEL_SCALE_LABEL}
           </span>
         </div>
         <div className={styles.rowActions}>
