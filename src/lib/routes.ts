@@ -19,12 +19,18 @@ export const ROUTES = {
   PRODUCER_ACCOUNT_TYPES: '/producer-account-types',
   PROJECT_TYPES: '/project-types',
   SKILLS: '/skills',
+  REFERRALS: '/referrals',
+  REFERRAL_SEAT_GRANTS: '/referrals/seat-grants',
+  REFERRAL_SETTINGS: '/referrals/settings',
 } as const satisfies Record<string, string>;
 
 export const projectPath = (id: string): string => `${ROUTES.PROJECTS}/${encodeURIComponent(id)}`;
 export const userPath = (id: string): string => `${ROUTES.USERS}/${encodeURIComponent(id)}`;
 export const usersByRolePath = (role: UserRole): string =>
   `${ROUTES.USERS}?role=${encodeURIComponent(role)}`;
+/** A referral code's page (loaded with GET /admin/referrals/codes/:id). */
+export const referralCodePath = (id: string): string =>
+  `${ROUTES.REFERRALS}/codes/${encodeURIComponent(id)}`;
 export const projectsByStatusPath = (status: string): string =>
   `${ROUTES.PROJECTS}?status=${encodeURIComponent(status)}`;
 

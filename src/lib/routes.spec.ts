@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { projectPath, ROUTES, subjectPath, userPath, usersByRolePath } from './routes';
+import {
+  projectPath,
+  referralCodePath,
+  ROUTES,
+  subjectPath,
+  userPath,
+  usersByRolePath,
+} from './routes';
 
 describe('routes', () => {
   it('encodes ids and query values', () => {
     expect(projectPath('a/b')).toBe('/projects/a%2Fb');
     expect(userPath('u 1')).toBe('/users/u%201');
     expect(usersByRolePath('TALENT')).toBe('/users?role=TALENT');
+    expect(referralCodePath('rc 1')).toBe('/referrals/codes/rc%201');
   });
 
   it('maps subjects to where they are handled', () => {
