@@ -9,6 +9,7 @@ import { CodeFormModal, toCreateInput, toUpdateInput } from './CodeFormModal';
 import {
   ADMIN_SESSION,
   errorJson,
+  FORM_SUBMIT_WAIT,
   json,
   makeCode,
   renderWithClient,
@@ -102,7 +103,7 @@ describe('<CodeFormModal>', () => {
     await user.type(screen.getByLabelText('Label'), 'AUC theatre club');
     await user.click(screen.getByRole('button', { name: 'Create code' }));
 
-    expect(await screen.findByText(/already taken/)).toBeInTheDocument();
+    expect(await screen.findByText(/already taken/, {}, FORM_SUBMIT_WAIT)).toBeInTheDocument();
     expect(toastError).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(writesOf(fetchMock)[0]).toEqual({
@@ -118,7 +119,7 @@ describe('<CodeFormModal>', () => {
     await user.type(await screen.findByLabelText('Code (optional)'), 'AUC THEATRE');
     await user.type(screen.getByLabelText('Label'), 'AUC');
     await user.click(screen.getByRole('button', { name: 'Create code' }));
-    expect(await screen.findByText(/Only letters/)).toBeInTheDocument();
+    expect(await screen.findByText(/Only letters/, {}, FORM_SUBMIT_WAIT)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -163,15 +164,17 @@ describe('<CodeFormModal>', () => {
     await user.clear(seats);
     await user.type(seats, '3');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText(/At least 4/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/At least 4/, {}, FORM_SUBMIT_WAIT)).toBeInTheDocument();
 
     await user.clear(seats);
     await user.type(seats, '9');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(writesOf(fetchMock)).toEqual([
-        { method: 'PATCH', url: `/referrals/codes/${personal.id}`, body: { maxUses: 9 } },
-      ]),
+    await waitFor(
+      () =>
+        expect(writesOf(fetchMock)).toEqual([
+          { method: 'PATCH', url: `/referrals/codes/${personal.id}`, body: { maxUses: 9 } },
+        ]),
+      FORM_SUBMIT_WAIT,
     );
   });
 });

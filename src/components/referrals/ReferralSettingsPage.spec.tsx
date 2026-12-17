@@ -8,6 +8,7 @@ import { setSession } from '@/stores/session';
 import { ReferralSettingsPage, SETTINGS_SAVED_COPY } from './ReferralSettingsPage';
 import {
   ADMIN_SESSION,
+  FORM_SUBMIT_WAIT,
   json,
   renderWithClient,
   SETTINGS_OFF,
@@ -115,7 +116,9 @@ describe('<ReferralSettingsPage>', () => {
     await user.type(await screen.findByLabelText('English'), 'Paused');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(/clear the English text/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/clear the English text/, {}, FORM_SUBMIT_WAIT),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writesOf(fetchMock)).toEqual([]);
   });

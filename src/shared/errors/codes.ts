@@ -134,6 +134,17 @@ export const ErrorCodes = {
   // kind, renewableFrom (ISO when the window opens later; null when there is
   // no approval to renew yet or the window is already open).
   VERIFICATION_ALREADY_APPROVED: "VERIFICATION_ALREADY_APPROVED",
+  // Follow-up #9: an admin approve/reject refused because Didit decides the
+  // row, all 409 (they were bare HTTP_409 before, same status and message).
+  //   SANDBOX     approving a producer's Didit check that ran in the sandbox,
+  //               which can never verify a producer. Reject it instead.
+  //   NOT_PASSED  approving a producer's live Didit check before Didit has
+  //               passed it. Rejecting it is allowed at any time.
+  //   DECIDES     approving or rejecting a talent's Didit check: Didit's
+  //               signed result decides it.
+  VERIFICATION_DIDIT_SANDBOX: "VERIFICATION_DIDIT_SANDBOX",
+  VERIFICATION_DIDIT_NOT_PASSED: "VERIFICATION_DIDIT_NOT_PASSED",
+  VERIFICATION_DIDIT_DECIDES: "VERIFICATION_DIDIT_DECIDES",
 
   // Trust (ON-SET Phase 6)
   BOOKING_ATTESTATION_NOT_ALLOWED: "BOOKING_ATTESTATION_NOT_ALLOWED",
@@ -256,6 +267,19 @@ export const ErrorCodes = {
   SKILL_IN_USE: "SKILL_IN_USE",
   SKILL_TAXONOMY_NOT_EMPTY: "SKILL_TAXONOMY_NOT_EMPTY",
   SKILL_TAXONOMY_STALE_ORDER: "SKILL_TAXONOMY_STALE_ORDER",
+
+  // Talent referral program (docs/referral/CONTRACT.md). POST /auth/role as
+  // TALENT (and the POST /talents/me safety net) while the switch is on:
+  // REQUIRED — no code sent (or no redemption on file); INVALID — the code
+  // cannot be used, params/details { reason, pausedMessage? }; EMAIL_NOT_ALLOWED
+  // — a disposable email domain. TAKEN — admin campaign code already exists.
+  // REVOKED — admin PATCH tried to change a revoked code's status, or to set
+  // REVOKED (that is POST …/revoke).
+  REFERRAL_CODE_REQUIRED: "REFERRAL_CODE_REQUIRED",
+  REFERRAL_CODE_INVALID: "REFERRAL_CODE_INVALID",
+  REFERRAL_CODE_TAKEN: "REFERRAL_CODE_TAKEN",
+  REFERRAL_CODE_REVOKED: "REFERRAL_CODE_REVOKED",
+  EMAIL_NOT_ALLOWED: "EMAIL_NOT_ALLOWED",
   // Round 4 set 3: admin-managed project types. A new type or group name
   // clashes with an existing one (params.existingTypeId for types,
   // params.existingGroupId for groups); a reorder list is not exactly the

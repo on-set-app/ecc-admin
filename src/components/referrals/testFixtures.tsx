@@ -53,6 +53,18 @@ export const SETTINGS_OFF: ReferralSettings = {
   referralsPausedMessage: null,
 };
 
+/**
+ * Wait options for anything that comes out of an antd Form submit: a validation message,
+ * or the request a valid form sends. antd validates asynchronously. rc-field-form clears the
+ * field's errors when validation starts, runs async-validator in a promise, applies the new
+ * meta on the next animation frame, and the error list re-renders after its own debounce
+ * timer. Each step is a separate task on the event loop. Alone it takes a few ms. Under a full
+ * parallel `vitest run` the workers share the CPU, and the chain once took longer than
+ * Testing Library's 1 s default (CodeFormModal's "At least 4"). 5 s leaves room for that and
+ * still fails fast when the message never shows up.
+ */
+export const FORM_SUBMIT_WAIT = { timeout: 5_000 } as const;
+
 export const ADMIN_SESSION = {
   accessToken: 'access-1',
   refreshToken: 'refresh-1',

@@ -10,6 +10,7 @@ FILES=(
   errors/codes.ts
   constants/trust.ts
   constants/account-lifecycle.ts
+  constants/referral.ts
   taxonomy/egypt.ts
   taxonomy/skills.ts
   taxonomy/skill-taxonomy.ts

@@ -13,6 +13,7 @@ import {
 } from './RevokeCodeModal';
 import {
   ADMIN_SESSION,
+  FORM_SUBMIT_WAIT,
   json,
   makeCode,
   renderWithClient,
@@ -65,7 +66,9 @@ describe('<RevokeCodeModal>', () => {
     await user.type(within(dialog).getByLabelText(/Type .* to confirm/), 'auc-theatre');
     expect(ok).toBeEnabled();
     await user.click(ok);
-    expect(await within(dialog).findByText('A reason is required')).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText('A reason is required', {}, FORM_SUBMIT_WAIT),
+    ).toBeInTheDocument();
     expect(writesOf(fetchMock)).toEqual([]);
   });
 
