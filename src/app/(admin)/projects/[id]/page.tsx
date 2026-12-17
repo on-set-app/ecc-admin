@@ -32,6 +32,7 @@ import {
   useInvalidateProject,
   useRejectProjectMutation,
 } from '@/api/projects';
+import { useProjectTypesQuery } from '@/api/projectTypes';
 import { TalentCategoryTags } from '@/components/categories/TalentCategoryTags';
 import { reasonRules } from '@/components/moderation/reasonRules';
 import { VisibilityControls } from '@/components/moderation/VisibilityControls';
@@ -43,6 +44,7 @@ import { formatDateTime } from '@/lib/dates';
 import { errorText, isConflict } from '@/lib/errors';
 import { enumLabel } from '@/lib/labels';
 import { PROJECT_ALREADY_DECIDED_COPY, projectApproveErrorMessage } from '@/lib/projectErrors';
+import { projectTypeLabel } from '@/lib/projectTypes';
 import { formatRoleLook } from '@/lib/roleLook';
 import { formatShoot } from '@/lib/shoot';
 import type { RejectProjectInput, RoleView } from '@/shared';
@@ -100,6 +102,8 @@ export default function ProjectReviewPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const review = useAdminProjectReviewQuery(id);
+  // Labels the stored typeKey; the key shows humanized while it loads.
+  const projectTypes = useProjectTypesQuery();
   const approve = useApproveProjectMutation();
   const reject = useRejectProjectMutation();
   const invalidate = useInvalidateProject();
@@ -196,7 +200,10 @@ export default function ProjectReviewPage() {
             {hidden.hiddenAt && <Tag color="error">Hidden</Tag>}
             <Typography.Text type="secondary">
               {/* A draft may not have a location yet (decision 6). */}
-              {enumLabel(project.type)} ·{' '}
+              <span data-testid="project-type">
+                {projectTypeLabel(projectTypes.data, project.typeKey)}
+              </span>{' '}
+              ·{' '}
               {[project.city, project.governorate].filter(Boolean).join(', ') || 'No location yet'}{' '}
               · created {fmtDate(project.createdAt)}
             </Typography.Text>
@@ -245,7 +252,7 @@ export default function ProjectReviewPage() {
           hidden={hidden}
         />
       )}
-      {reReview.edited && <ReReviewCard review={reReview} />}
+      {reReview.edited && <ReReviewCard review={reReview} projectTypes={projectTypes.data} />}
 
       {verificationGate && (
         <Alert

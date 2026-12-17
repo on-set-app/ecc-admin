@@ -1,48 +1,31 @@
 'use client';
 
-import { Form, Modal, Select, Switch } from 'antd';
+import { Form, Modal, Switch } from 'antd';
 
 import {
   changedFields,
   cleanLabel,
-  LEVEL_SCALE_LABELS,
-  levelLadder,
+  levelScaleChoices,
   sectionHeading,
   sectionLeveledPicks,
 } from '@/lib/skillTaxonomy';
-import {
-  SkillLevelScaleValues,
-  type LocalizedLabelView,
-  type SkillGroupView,
-  type SkillSectionView,
+import type {
+  LocalizedLabelView,
+  SkillGroupView,
+  SkillSectionView,
 } from '@/shared/taxonomy/skill-taxonomy';
-import type { SkillLevelScale } from '@/shared/taxonomy/skills';
 
 import { LabelFields } from './LabelFields';
 import { LevelChangeNotice } from './LevelChangeNotice';
+import { LevelScalePicker, NO_LEVELS, toScale, type LevelChoice } from './LevelScalePicker';
 import { useSkills } from './SkillsContext';
 import { useTaxonomyAction } from './useTaxonomyAction';
-
-/** Select can't hold null; this stands for "no level scale". */
-const NO_LEVELS = 'NONE';
-type LevelChoice = SkillLevelScale | typeof NO_LEVELS;
 
 interface SectionFormValues {
   titled: boolean;
   title?: LocalizedLabelView;
   levels: LevelChoice;
 }
-
-const LEVEL_OPTIONS = [
-  { value: NO_LEVELS, label: 'No levels' },
-  ...SkillLevelScaleValues.map((scale) => ({
-    value: scale,
-    label: `${LEVEL_SCALE_LABELS[scale]} (${levelLadder(scale)})`,
-  })),
-];
-
-const toScale = (choice: LevelChoice): SkillLevelScale | null =>
-  choice === NO_LEVELS ? null : choice;
 
 interface SectionFormModalProps {
   group: SkillGroupView;
@@ -52,7 +35,7 @@ interface SectionFormModalProps {
 }
 
 export function SectionFormModal({ group, section, onClose }: SectionFormModalProps) {
-  const { usage, usageState } = useSkills();
+  const { taxonomy, usage, usageState } = useSkills();
   const { run, pending } = useTaxonomyAction();
   const [form] = Form.useForm<SectionFormValues>();
   const titled = Form.useWatch('titled', form);
@@ -120,7 +103,7 @@ export function SectionFormModal({ group, section, onClose }: SectionFormModalPr
           label="Level scale"
           extra="With a scale, talent can say how well they do each skill here."
         >
-          <Select options={LEVEL_OPTIONS} aria-label="Level scale" />
+          <LevelScalePicker choices={levelScaleChoices(taxonomy)} />
         </Form.Item>
       </Form>
       {section && levels !== undefined && (

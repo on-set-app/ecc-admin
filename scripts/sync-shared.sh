@@ -11,15 +11,15 @@ FILES=(
   constants/trust.ts
   constants/account-lifecycle.ts
   taxonomy/egypt.ts
-  # Held until round 4 set 3 part B: taxonomy/skills.ts and
-  # taxonomy/skill-taxonomy.ts stay at the PR #24 copy. PR #19's level scales
-  # (BACKGROUND, LICENCE, required levelScales) need the skills editor's
-  # scale picker first. Add them back here with that work.
+  taxonomy/skills.ts
+  taxonomy/skill-taxonomy.ts
   taxonomy/categories.ts
   taxonomy/block-reasons.ts
   taxonomy/attributes.ts
   taxonomy/producer-account-groups.ts
   taxonomy/producer-account-types.ts
+  taxonomy/project-types.ts
+  taxonomy/project-type-seed.ts
   dto/common.ts
   dto/name.ts
   dto/auth.ts

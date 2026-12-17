@@ -1,4 +1,5 @@
 import { ReportSources, type AdminReportView, type ReportSource } from '@/shared';
+import type { AdminTalentBlockCascade } from '@/shared/dto/admin-talent-block';
 import { BLOCK_REASON_META, blockReasonLabel } from '@/shared/taxonomy/block-reasons';
 
 import { enumLabel } from './labels';
@@ -52,4 +53,27 @@ export const TalentBlockParams = {
 export function producerBlocksPath(producerId: string): string {
   const params = new URLSearchParams({ [TalentBlockParams.PRODUCER]: producerId });
   return `${ROUTES.TALENT_BLOCKS}?${params.toString()}`;
+}
+
+/** What a block undid, in this order: [count field, noun, what happened to it]. */
+const CASCADE_PARTS: ReadonlyArray<[keyof AdminTalentBlockCascade, string, string]> = [
+  ['withdrawnApplications', 'application', 'withdrawn'],
+  ['declinedBookings', 'booking', 'declined'],
+  ['declinedInvitations', 'invitation', 'declined'],
+  ['closedThreads', 'thread', 'closed'],
+];
+
+export const CASCADE_NOT_RECORDED = 'Not recorded';
+export const CASCADE_NOTHING = 'Nothing to undo';
+
+/**
+ * What a block undid ("2 applications withdrawn", …), totalled over repeat
+ * blocks of the pair; what it did not touch is left out. Empty when it found
+ * nothing; null for a block made before the counts were kept (not zeros).
+ */
+export function cascadeSummary(cascade: AdminTalentBlockCascade | null): string[] | null {
+  if (!cascade) return null;
+  return CASCADE_PARTS.filter(([field]) => cascade[field] > 0).map(
+    ([field, noun, done]) => `${cascade[field]} ${noun}${cascade[field] === 1 ? '' : 's'} ${done}`,
+  );
 }

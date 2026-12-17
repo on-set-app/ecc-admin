@@ -4,34 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
+import { replace } from '@/test/urlRouter';
 import type { AdminTalentBlockList, AdminTalentBlockRow } from '@/shared/dto/admin-talent-block';
 
 import { TalentBlocksPage } from './TalentBlocksPage';
 
-// The page keeps its filters in the URL. Like Next's router, `replace`
-// changes the location and re-renders whoever reads the search params, so a
-// test sees what the next click really starts from.
-const { replace, subscribe } = vi.hoisted(() => {
-  const listeners = new Set<() => void>();
-  return {
-    replace: vi.fn((url: string) => {
-      window.history.replaceState(null, '', url);
-      listeners.forEach((listener) => listener());
-    }),
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  };
-});
-vi.mock('next/navigation', async () => {
-  const { useSyncExternalStore } = await import('react');
-  return {
-    useRouter: () => ({ replace, push: vi.fn() }),
-    useSearchParams: () =>
-      new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)),
-  };
-});
+// Filters live in the URL; the stand-in router moves it like Next's does.
+vi.mock('next/navigation', async () => (await import('@/test/urlRouter')).navigation);
 
 const API = 'http://localhost:3000/v1/admin/talent-blocks';
 
@@ -46,6 +25,9 @@ const block = (overrides: Partial<AdminTalentBlockRow>): AdminTalentBlockRow => 
   producer: NILE,
   reason: null,
   note: null,
+  // A block from before the cascade counts and report link were kept.
+  cascade: null,
+  reportId: null,
   createdAt: AT,
   updatedAt: AT,
   ...overrides,
@@ -222,6 +204,57 @@ describe('<TalentBlocksPage>', () => {
     expect(screen.getByText('Harassment or abuse')).toBeInTheDocument();
     expect(screen.getByTitle('2')).toHaveClass('ant-pagination-item-active');
     expect(screen.getByTitle('1')).not.toHaveClass('ant-pagination-item-active');
+  });
+
+  it('shows what each block undid and links the report it filed or matched', async () => {
+    answer = () =>
+      json(
+        list([
+          block({
+            reason: 'HARASSMENT',
+            cascade: {
+              withdrawnApplications: 2,
+              declinedBookings: 1,
+              declinedInvitations: 0,
+              closedThreads: 1,
+            },
+            reportId: 'r 9',
+          }),
+          block({
+            talent: SARA,
+            reason: 'OTHER',
+            cascade: {
+              withdrawnApplications: 0,
+              declinedBookings: 0,
+              declinedInvitations: 0,
+              closedThreads: 0,
+            },
+          }),
+          // Made before the counts and the report link were kept.
+          block({ producer: DELTA, reason: 'SCAM' }),
+        ]),
+      );
+    renderPage();
+
+    const counted = (await screen.findByText('Harassment or abuse')).closest('tr')!;
+    const undid = within(counted).getByTestId('block-cascade');
+    expect(
+      within(undid)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['2 applications withdrawn', '1 booking declined', '1 thread closed']);
+    expect(within(counted).getByRole('link', { name: 'Open report' })).toHaveAttribute(
+      'href',
+      '/reports?status=ALL&report=r+9',
+    );
+
+    const quiet = screen.getByText('Something else').closest('tr')!;
+    expect(within(quiet).getByTestId('block-cascade')).toHaveTextContent('Nothing to undo');
+    expect(within(quiet).queryByRole('link', { name: 'Open report' })).toBeNull();
+
+    const older = screen.getByText('Scam or a suspicious request').closest('tr')!;
+    expect(within(older).getByTestId('block-cascade')).toHaveTextContent('Not recorded');
+    expect(within(older).queryByText(/0 /)).toBeNull();
   });
 
   it('says so when nothing matches', async () => {
