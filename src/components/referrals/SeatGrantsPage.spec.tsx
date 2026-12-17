@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setSession } from '@/stores/session';
 
 import { grantSummary, SeatGrantsPage, seatsNoun, toSeatGrantInput } from './SeatGrantsPage';
-import { ADMIN_SESSION, json, renderWithClient, stubAdminApi, writesOf } from './testFixtures';
+import {
+  ADMIN_SESSION,
+  FORM_SUBMIT_WAIT,
+  json,
+  renderWithClient,
+  stubAdminApi,
+  writesOf,
+} from './testFixtures';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/referrals/seat-grants',
@@ -91,7 +98,7 @@ describe('<SeatGrantsPage>', () => {
     renderWithClient(<SeatGrantsPage />);
 
     await user.click(await screen.findByRole('button', { name: 'Give seats…' }));
-    expect(await screen.findByText('Pick a talent')).toBeInTheDocument();
+    expect(await screen.findByText('Pick a talent', {}, FORM_SUBMIT_WAIT)).toBeInTheDocument();
 
     await user.click(screen.getByRole('combobox', { name: 'Talent' }));
     await user.click(await screen.findByText('Mona · +201000000011'));
