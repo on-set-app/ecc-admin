@@ -1,3 +1,4 @@
+import { ErrorCodes } from '@/shared';
 import { ApiError } from './api';
 
 // =============================================================================
@@ -134,10 +135,6 @@ export interface AdminUserReferrals {
   invitees: AdminReferralRedemption[];
 }
 
-export const ReferralErrorCodes = {
-  REFERRAL_CODE_TAKEN: 'REFERRAL_CODE_TAKEN',
-} as const;
-
 // --- Bounds (§7) -------------------------------------------------------------
 
 export const REFERRAL_MAX_USES_MIN = 1;
@@ -189,7 +186,7 @@ export function campaignCodeProblem(raw: string): string | null {
 }
 
 export function isCodeTaken(error: unknown): boolean {
-  return error instanceof ApiError && error.code === ReferralErrorCodes.REFERRAL_CODE_TAKEN;
+  return error instanceof ApiError && error.code === ErrorCodes.REFERRAL_CODE_TAKEN;
 }
 
 // --- Seats -------------------------------------------------------------------
