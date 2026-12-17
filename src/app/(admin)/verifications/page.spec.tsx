@@ -32,7 +32,7 @@ const NILE: AdminVerificationProfile = {
   photoUrl: null,
   dob: null,
   entityType: 'COMPANY',
-  // All three company documents are filed and pending.
+  // The representative's ID and the optional registry and tax card are filed and pending.
   verificationSummary: { state: 'PENDING', approvedAt: null, expiresAt: null, missingKinds: [] },
   accountGroup: 'PRODUCTION_COMPANY',
   accountTypeKey: 'MEDIA_PRODUCTION_HOUSE',
@@ -46,12 +46,13 @@ const DELTA: AdminVerificationProfile = {
   photoUrl: null,
   dob: null,
   entityType: 'COMPANY',
-  // Tax ID pending, representative's ID rejected earlier, no registry filed.
+  // Representative's ID rejected earlier; the optional tax card is pending and no
+  // registry is filed. Only the ID is missing (owner, 2026-12-17).
   verificationSummary: {
     state: 'REJECTED',
     approvedAt: null,
     expiresAt: null,
-    missingKinds: ['COMMERCIAL_REGISTRY', 'REPRESENTATIVE_ID'],
+    missingKinds: ['REPRESENTATIVE_ID'],
   },
   accountGroup: 'AGENCY',
   accountTypeKey: 'ADVERTISING_AGENCY',
@@ -279,9 +280,11 @@ describe('/verifications', () => {
     const producerCase = within(drawer).getByTestId('producer-case');
     expect(within(producerCase).getByText('Company')).toBeInTheDocument();
     expect(within(producerCase).getByText('Rejected')).toBeInTheDocument();
+    expect(within(producerCase).getByText("Still needs: Representative's ID")).toBeInTheDocument();
+    // The registry and tax card are optional: never listed as missing.
     expect(
-      within(producerCase).getByText(/Still needs: Commercial registry · Representative's ID/),
-    ).toBeInTheDocument();
+      within(producerCase).queryByText(/Still needs:.*(Commercial registry|Tax ID)/),
+    ).toBeNull();
   });
 
   it("reads the representative's ID back side through ?side=back", async () => {
@@ -402,6 +405,38 @@ describe('/verifications', () => {
     await waitFor(() =>
       expect(writes()).toEqual([
         { url: '/v-registry/approve', body: { referenceNumber: 'CR-4471' } },
+      ]),
+    );
+  });
+
+  it('approves and rejects an optional tax card like any other document (owner, 2026-12-17)', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      (init?.method ?? 'GET') === 'POST' && String(input).endsWith('/reject')
+        ? json({ ...QUEUE[0], status: 'REJECTED' })
+        : base(input, init),
+    );
+    renderPage();
+
+    // Nile Films' rows share one applicant cell, so its tax card row is the first "Tax ID".
+    let drawer = await openRow('Tax ID');
+    expect(within(drawer).getByText('987-654-321')).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole('button', { name: /approve/i }));
+    await userEvent.type(await screen.findByLabelText(/reference number/i), 'TX-12');
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(writes()).toEqual([{ url: '/v-tax/approve', body: { referenceNumber: 'TX-12' } }]),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    drawer = await openRow('Delta Ads', 'Tax ID');
+    await userEvent.click(within(drawer).getByRole('button', { name: /reject/i }));
+    await userEvent.type(await screen.findByLabelText('Reason'), ' Tax card is unreadable ');
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        { url: '/v-tax/approve', body: { referenceNumber: 'TX-12' } },
+        { url: '/v-delta-tax/reject', body: { reason: 'Tax card is unreadable' } },
       ]),
     );
   });

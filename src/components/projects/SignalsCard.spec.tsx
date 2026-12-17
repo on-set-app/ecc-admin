@@ -18,7 +18,7 @@ const producer: AdminProjectReviewView['producer'] = {
     state: 'NOT_SUBMITTED',
     approvedAt: null,
     expiresAt: null,
-    missingKinds: ['COMMERCIAL_REGISTRY', 'TAX_ID', 'REPRESENTATIVE_ID'],
+    missingKinds: ['REPRESENTATIVE_ID'],
   },
   fullName: null,
   phone: null,
