@@ -79,6 +79,7 @@ describe('cascadeSummary', () => {
     declinedBookings: 0,
     declinedInvitations: 0,
     closedThreads: 0,
+    cancelledBookings: 0,
   };
 
   it('says what the block undid, skipping what it did not touch', () => {
@@ -86,6 +87,16 @@ describe('cascadeSummary', () => {
       cascadeSummary({ ...NONE, withdrawnApplications: 2, declinedBookings: 1, closedThreads: 1 }),
     ).toEqual(['2 applications withdrawn', '1 booking declined', '1 thread closed']);
     expect(cascadeSummary({ ...NONE, declinedInvitations: 3 })).toEqual(['3 invitations declined']);
+  });
+
+  it('counts the confirmed bookings a block cancelled, after the declined offers', () => {
+    expect(cascadeSummary({ ...NONE, declinedBookings: 1, cancelledBookings: 1 })).toEqual([
+      '1 booking declined',
+      '1 confirmed booking cancelled',
+    ]);
+    expect(cascadeSummary({ ...NONE, cancelledBookings: 2 })).toEqual([
+      '2 confirmed bookings cancelled',
+    ]);
   });
 
   it('is empty when the block found nothing to undo', () => {

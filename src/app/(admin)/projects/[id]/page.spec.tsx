@@ -230,7 +230,8 @@ describe('/projects/[id]', () => {
           state: 'REJECTED',
           approvedAt: null,
           expiresAt: null,
-          missingKinds: ['NATIONAL_ID', 'PASSPORT'],
+          // Only the national ID is required; the passport is optional (owner, 2026-12-17).
+          missingKinds: ['NATIONAL_ID'],
         },
       }),
       () => json({}),
@@ -240,7 +241,8 @@ describe('/projects/[id]', () => {
     const card = await screen.findByTestId('producer-card');
     expect(within(card).getByText('Individual')).toBeInTheDocument();
     expect(within(card).getByText('Rejected')).toBeInTheDocument();
-    expect(within(card).getByText(/Still needs: National ID or Passport/)).toBeInTheDocument();
+    expect(within(card).getByText('Still needs: National ID')).toBeInTheDocument();
+    expect(within(card).queryByText(/Passport/)).not.toBeInTheDocument();
     // Never live and not approved: the first publish will be refused.
     expect(screen.getByTestId('verification-gate')).toHaveTextContent(
       "Producer's business verification: Rejected",
@@ -273,13 +275,18 @@ describe('/projects/[id]', () => {
   });
 
   it('does not warn on a first publish once the producer is approved', async () => {
-    // Inside the renewal window: still approved, with the next cycle's gaps listed.
+    // Inside the renewal window: still approved, with the next cycle's ID listed.
     const approvedAt = '2025-12-20T09:30:00.000Z';
     const expiresAt = '2026-12-20T09:30:00.000Z';
     serve(
       review({
         verified: true,
-        verificationSummary: { state: 'APPROVED', approvedAt, expiresAt, missingKinds: ['TAX_ID'] },
+        verificationSummary: {
+          state: 'APPROVED',
+          approvedAt,
+          expiresAt,
+          missingKinds: ['REPRESENTATIVE_ID'],
+        },
       }),
       () => json({}),
     );
@@ -291,7 +298,7 @@ describe('/projects/[id]', () => {
     expect(
       within(card).getByText(`Approved ${localDay(approvedAt)} · expires ${localDay(expiresAt)}`),
     ).toBeInTheDocument();
-    expect(within(card).getByText(/Renewal still needs: Tax ID/)).toBeInTheDocument();
+    expect(within(card).getByText("Renewal still needs: Representative's ID")).toBeInTheDocument();
     expect(screen.queryByTestId('verification-gate')).not.toBeInTheDocument();
   });
 
@@ -305,7 +312,8 @@ describe('/projects/[id]', () => {
             state: 'EXPIRED',
             approvedAt,
             expiresAt,
-            missingKinds: ['COMMERCIAL_REGISTRY'],
+            // An ended approval lists only the ID to renew with.
+            missingKinds: ['REPRESENTATIVE_ID'],
           },
         }),
         project: { ...PROJECT, firstPublishedAt: '2025-02-01T00:00:00.000Z' },
@@ -319,6 +327,7 @@ describe('/projects/[id]', () => {
     expect(
       within(card).getByText(`Approved ${localDay(approvedAt)} · expired ${localDay(expiresAt)}`),
     ).toBeInTheDocument();
+    expect(within(card).getByText("Still needs: Representative's ID")).toBeInTheDocument();
     expect(screen.queryByTestId('verification-gate')).not.toBeInTheDocument();
   });
 
