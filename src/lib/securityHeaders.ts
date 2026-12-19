@@ -5,7 +5,7 @@
 
 /** Public media bucket (R2 custom domain). */
 export const PUBLIC_MEDIA_ORIGIN = 'https://media.on-set.app';
-/** Presigned R2 links (identity documents, tapes) use the S3 endpoint host. */
+/** Presigned R2 links (identity documents) use the S3 endpoint host. */
 export const PRESIGNED_MEDIA_ORIGIN = 'https://*.r2.cloudflarestorage.com';
 
 const HSTS_ONE_YEAR = 'max-age=31536000; includeSubDomains';
