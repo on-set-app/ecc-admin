@@ -217,6 +217,7 @@ describe('<TalentBlocksPage>', () => {
               declinedBookings: 1,
               declinedInvitations: 0,
               closedThreads: 1,
+              cancelledBookings: 1,
             },
             reportId: 'r 9',
           }),
@@ -228,6 +229,7 @@ describe('<TalentBlocksPage>', () => {
               declinedBookings: 0,
               declinedInvitations: 0,
               closedThreads: 0,
+              cancelledBookings: 0,
             },
           }),
           // Made before the counts and the report link were kept.
@@ -242,7 +244,12 @@ describe('<TalentBlocksPage>', () => {
       within(undid)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['2 applications withdrawn', '1 booking declined', '1 thread closed']);
+    ).toEqual([
+      '2 applications withdrawn',
+      '1 booking declined',
+      '1 confirmed booking cancelled',
+      '1 thread closed',
+    ]);
     expect(within(counted).getByRole('link', { name: 'Open report' })).toHaveAttribute(
       'href',
       '/reports?status=ALL&report=r+9',

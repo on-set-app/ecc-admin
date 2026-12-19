@@ -59,6 +59,8 @@ export function producerBlocksPath(producerId: string): string {
 const CASCADE_PARTS: ReadonlyArray<[keyof AdminTalentBlockCascade, string, string]> = [
   ['withdrawnApplications', 'application', 'withdrawn'],
   ['declinedBookings', 'booking', 'declined'],
+  // Round 4 simplification 02: ACCEPTED bookings the block cancelled.
+  ['cancelledBookings', 'confirmed booking', 'cancelled'],
   ['declinedInvitations', 'invitation', 'declined'],
   ['closedThreads', 'thread', 'closed'],
 ];
