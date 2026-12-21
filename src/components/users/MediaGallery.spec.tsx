@@ -72,6 +72,26 @@ describe('<MediaGallery>', () => {
     expect(screen.getByText('0:04')).toBeInTheDocument();
   });
 
+  it('marks the intro video, and leaves it unmarked on older payloads', () => {
+    render(
+      <MediaGallery
+        assets={[
+          asset({ id: 'v1', kind: 'VIDEO', mimeType: 'video/mp4', isIntro: true }),
+          asset({ id: 'v2', kind: 'VIDEO', mimeType: 'video/mp4', isShowreel: true }),
+        ]}
+      />,
+    );
+
+    expect(screen.getAllByText('intro')).toHaveLength(1);
+    expect(screen.getByText('showreel')).toBeInTheDocument();
+  });
+
+  it('shows the new NATURAL slot like any other', () => {
+    render(<MediaGallery assets={[asset({ shotType: 'NATURAL' })]} />);
+
+    expect(screen.getByText('NATURAL')).toBeInTheDocument();
+  });
+
   it('has no voice sample section (retired in production round 3)', () => {
     const { container } = render(<MediaGallery assets={[asset()]} />);
 
