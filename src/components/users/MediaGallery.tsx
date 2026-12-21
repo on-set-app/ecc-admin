@@ -29,6 +29,7 @@ function AssetBadges({ asset }: { asset: MediaAssetView }) {
       {asset.shotType && <Tag>{asset.shotType}</Tag>}
       {asset.isPrimary && <Tag color="success">primary</Tag>}
       {asset.isShowreel && <Tag color="purple">showreel</Tag>}
+      {asset.isIntro && <Tag color="blue">intro</Tag>}
       {formatDuration(asset.durationMs) && (
         <Typography.Text type="secondary" className="text-xs">
           {formatDuration(asset.durationMs)}
