@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  countryLabel,
   DIALECT_LABELS,
   dialectLabel,
   ENUM_LABELS,
@@ -30,6 +31,18 @@ describe('enumLabel', () => {
     expect(enumLabel('AGENCY_CREDENTIALS')).toBe('Agency credentials');
   });
 
+  it('labels the general report and its two reasons (UX phase B8)', () => {
+    expect(enumLabel('GENERAL')).toBe('General concern');
+    expect(enumLabel('SUSPICIOUS_CASTING')).toBe('Suspicious casting');
+    expect(enumLabel('PRIVACY_CONCERN')).toBe('Privacy concern');
+  });
+
+  it('labels the new profile visibility (UX phase B3a)', () => {
+    expect(enumLabel('VERIFIED_PRODUCERS')).toBe('Verified producers only');
+    // The old value an admin read can still carry, as stored.
+    expect(enumLabel('APPLICATIONS_ONLY')).toBe('Applications only');
+  });
+
   it('renders a dash for a missing value', () => {
     expect(enumLabel(null)).toBe('—');
   });
@@ -52,5 +65,13 @@ describe('dialectLabel', () => {
 
   it('humanizes a value it does not know instead of printing it raw', () => {
     expect(dialectLabel('NEW_DIALECT')).toBe('New dialect');
+  });
+});
+
+describe('countryLabel', () => {
+  it('names a country by its code, and keeps a code it cannot name', () => {
+    expect(countryLabel('EG')).toBe('Egypt (EG)');
+    expect(countryLabel('AE')).toBe('United Arab Emirates (AE)');
+    expect(countryLabel('XX')).toBe('XX');
   });
 });

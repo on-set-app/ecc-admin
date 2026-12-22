@@ -16,6 +16,20 @@ describe('formatRoleLook', () => {
     expect(formatRoleLook({ ...open, weightMinKg: 60 })).toBe('≥ 60 kg');
   });
 
+  it('adds the look criteria a role sets (UX phase B3a)', () => {
+    expect(
+      formatRoleLook({
+        ...open,
+        heightMinCm: 170,
+        eyeColor: 'BROWN',
+        hairColor: 'DARK_BROWN',
+        build: 'ATHLETIC',
+        clothingSize: 'XL',
+      }),
+    ).toBe('≥ 170 cm · Eyes: Brown · Hair: Dark brown · Build: Athletic · Size: XL');
+    expect(formatRoleLook({ ...open, hairColor: 'BALD', eyeColor: null })).toBe('Hair: Bald');
+  });
+
   it('formats a single range', () => {
     expect(formatRange(null, null, 'cm')).toBeNull();
     expect(formatRange(160, null, 'cm')).toBe('≥ 160 cm');

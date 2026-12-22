@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
 import { reportPath } from '@/lib/routes';
-import type { AdminReportView } from '@/shared';
+import type { AdminReportSubject, AdminReportView } from '@/shared';
 import { replace } from '@/test/urlRouter';
 
 import ReportsPage from './page';
@@ -22,6 +22,15 @@ vi.mock('@/lib/sound', async (importOriginal) => ({
 
 const API = 'http://localhost:3000/v1/admin/reports';
 
+const SUBJECT: AdminReportSubject = {
+  exists: true,
+  title: 'Nile Films',
+  excerpt: null,
+  ownerUserId: 'u-nile',
+  projectId: null,
+  hiddenAt: null,
+};
+
 const report = (overrides: Partial<AdminReportView>): AdminReportView => ({
   id: 'r1',
   subjectType: 'PRODUCER_PROFILE',
@@ -35,14 +44,7 @@ const report = (overrides: Partial<AdminReportView>): AdminReportView => ({
   resolvedAt: null,
   resolutionNote: null,
   reporter: { userId: 'u-mona', role: 'TALENT', displayName: 'Mona Adel', phone: null },
-  subject: {
-    exists: true,
-    title: 'Nile Films',
-    excerpt: null,
-    ownerUserId: 'u-nile',
-    projectId: null,
-    hiddenAt: null,
-  },
+  subject: SUBJECT,
   source: 'DIRECT',
   blockReason: null,
   ...overrides,
@@ -59,7 +61,7 @@ const QUEUE: AdminReportView[] = [
   report({
     id: 'r-direct',
     reason: 'FAKE_PROFILE',
-    subject: { ...report({}).subject, title: 'Delta Ads' },
+    subject: { ...SUBJECT, title: 'Delta Ads' },
     subjectId: 'pp-delta',
   }),
   // A block reason this build does not know: shown as stored.
@@ -67,13 +69,13 @@ const QUEUE: AdminReportView[] = [
     id: 'r-unknown',
     source: 'BLOCK',
     blockReason: 'RUDE_ON_SET',
-    subject: { ...report({}).subject, title: 'Cairo Casting' },
+    subject: { ...SUBJECT, title: 'Cairo Casting' },
   }),
   // A block that gave no reason still files a report.
   report({
     id: 'r-bare',
     source: 'BLOCK',
-    subject: { ...report({}).subject, title: 'Giza Studios' },
+    subject: { ...SUBJECT, title: 'Giza Studios' },
   }),
   // The talent reported first, then blocked: the block matched the open
   // report, raised it and filled in its block reason; it stays DIRECT.
@@ -83,9 +85,29 @@ const QUEUE: AdminReportView[] = [
     priority: 'HIGH',
     blockReason: 'HARASSMENT',
     subjectId: 'pp-sphinx',
-    subject: { ...report({}).subject, title: 'Sphinx Media' },
+    subject: { ...SUBJECT, title: 'Sphinx Media' },
   }),
 ];
+
+// UX phase B8: reports about no particular subject (settings, "Report a concern").
+const GENERAL_CASTING = report({
+  id: 'r-general',
+  subjectType: 'GENERAL',
+  subjectId: null,
+  subject: null,
+  reason: 'SUSPICIOUS_CASTING',
+  priority: 'HIGH',
+  notes: 'A casting call asked me to pay for an audition slot.\nThey called from [hidden].',
+  flagged: true,
+});
+const GENERAL_PRIVACY = report({
+  id: 'r-general-privacy',
+  subjectType: 'GENERAL',
+  subjectId: null,
+  subject: null,
+  reason: 'PRIVACY_CONCERN',
+  notes: 'Someone shared my audition tape outside the app.',
+});
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -126,7 +148,7 @@ const singleReads = () =>
 const LATER = report({
   id: 'r-later',
   subjectId: 'pp-lotus',
-  subject: { ...report({}).subject, title: 'Lotus Pictures' },
+  subject: { ...SUBJECT, title: 'Lotus Pictures' },
 });
 
 /** Set per test: what GET /admin/reports/:id answers. */
@@ -142,7 +164,8 @@ describe('/reports', () => {
         : json({ code: 'NOT_FOUND', status: 404, title: 'Report not found' }, 404);
     fetchMock.mockReset().mockImplementation(async (input) => {
       const url = String(input);
-      if (url.startsWith(`${API}?`)) return json({ items: QUEUE, nextCursor: null });
+      if (url.startsWith(`${API}?`))
+        return json({ items: [...QUEUE, GENERAL_CASTING, GENERAL_PRIVACY], nextCursor: null });
       if (url.startsWith(`${API}/`))
         return answerOne(decodeURIComponent(url.slice(API.length + 1)));
       return json({ title: 'Not found' }, 404);
@@ -316,6 +339,107 @@ describe('/reports', () => {
       expect(singleReads()).toEqual([]);
       expect(screen.queryByText(/linked report/)).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('a general report (UX phase B8)', () => {
+    const generalRow = async (notes: RegExp) => (await screen.findByText(notes)).closest('tr')!;
+
+    it('lists it as a general concern with its reason and notes', async () => {
+      renderPage();
+
+      const casting = within(await generalRow(/pay for an audition slot/));
+      expect(casting.getByText('General concern')).toBeInTheDocument();
+      expect(casting.getByText('Suspicious casting')).toBeInTheDocument();
+      expect(casting.getByTestId('general-report-notes')).toHaveTextContent(
+        'A casting call asked me to pay for an audition slot.',
+      );
+
+      const privacy = within(await generalRow(/audition tape outside the app/));
+      expect(privacy.getByText('Privacy concern')).toBeInTheDocument();
+      expect(privacy.getByText('General concern')).toBeInTheDocument();
+    });
+
+    it('opens with its notes and nothing to open, hide or warn', async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByText(/pay for an audition slot/));
+      const drawer = await screen.findByRole('dialog');
+
+      expect(drawer).toHaveTextContent('Suspicious casting — General concern');
+      expect(within(drawer).getByTestId('general-report')).toHaveTextContent(
+        'nothing to open, hide or warn',
+      );
+      // The notes in full, line breaks kept.
+      const notes = within(drawer).getByText(/pay for an audition slot/, { selector: 'div' });
+      expect(notes.textContent).toBe(GENERAL_CASTING.notes);
+      expect(notes).toHaveStyle({ whiteSpace: 'pre-wrap' });
+      expect(within(drawer).queryByText('Reported content')).not.toBeInTheDocument();
+      expect(within(drawer).queryByText('Subject id')).not.toBeInTheDocument();
+      expect(within(drawer).queryByRole('button', { name: /Open subject/ })).toBeNull();
+      expect(within(drawer).queryByRole('button', { name: /Resolve/ })).toBeNull();
+      expect(within(drawer).getByRole('button', { name: /Dismiss/ })).toBeInTheDocument();
+    });
+
+    it('offers Dismiss only, and dismisses it', async () => {
+      const resolves: { url: string; body: unknown }[] = [];
+      const queueAnswer = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (input, init) => {
+        if (init?.method === 'POST') {
+          resolves.push({ url: String(input), body: JSON.parse(String(init.body)) });
+          return json({
+            ...GENERAL_CASTING,
+            status: 'DISMISSED',
+            resolvedAt: '2026-12-22T10:00:00.000Z',
+          });
+        }
+        return queueAnswer(input, init);
+      });
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByText(/pay for an audition slot/));
+      const drawer = await screen.findByRole('dialog');
+      await user.click(within(drawer).getByRole('button', { name: /Dismiss/ }));
+
+      const modal = (await screen.findAllByRole('dialog')).find((d) =>
+        within(d).queryByText('Dismiss report'),
+      )!;
+      const action = within(modal).getByRole('combobox', { name: 'Action' });
+      expect(action).toBeDisabled();
+      expect(within(modal).getByTitle('Dismiss — no action')).toBeInTheDocument();
+      expect(within(modal).getByTestId('action-effect')).toHaveTextContent(
+        'Dismiss is the only action',
+      );
+      expect(within(modal).queryByLabelText(/Reason \(the subject sees this\)/)).toBeNull();
+
+      await user.click(within(modal).getByRole('button', { name: 'Dismiss' }));
+
+      await waitFor(() =>
+        expect(resolves).toEqual([
+          { url: `${API}/r-general/resolve`, body: { action: 'DISMISS' } },
+        ]),
+      );
+    });
+
+    it('offers every action on a targeted report', async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByText('Delta Ads'));
+      const drawer = await screen.findByRole('dialog');
+      await user.click(within(drawer).getByRole('button', { name: /Resolve/ }));
+
+      const modal = (await screen.findAllByRole('dialog')).find((d) =>
+        within(d).queryByText('Resolve report'),
+      )!;
+      const action = within(modal).getByRole('combobox', { name: 'Action' });
+      expect(action).not.toBeDisabled();
+      await user.click(action);
+      expect(await screen.findByTitle('Resolve — warn the subject')).toBeInTheDocument();
+      expect(screen.getByTitle('Resolve — hide the subject')).toBeInTheDocument();
+      expect(screen.getByTitle('Dismiss — no action')).toBeInTheDocument();
     });
   });
 });

@@ -48,7 +48,9 @@ const reportColumns: ColumnsType<ReportView> = [
   {
     title: 'Subject',
     key: 'subject',
-    render: (_, r) => `${enumLabel(r.subjectType)} · ${r.subjectId}`,
+    // UX phase B8: a general report has no subject id.
+    render: (_, r) =>
+      r.subjectId ? `${enumLabel(r.subjectType)} · ${r.subjectId}` : enumLabel(r.subjectType),
   },
   {
     title: 'Priority',

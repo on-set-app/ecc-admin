@@ -33,6 +33,9 @@ export const LEVEL_SCALE_LABELS: Readonly<Record<SkillLevelScale, string>> = {
   PRO: 'Proficiency level',
   BACKGROUND: 'Professional background',
   LICENCE: 'Driving licence',
+  // UX phase B3a.
+  STUNT: 'Stunt qualification',
+  ACCENT: 'Accent performance',
 };
 
 export const AUDIENCE_LABELS = {
@@ -60,9 +63,23 @@ export function levelScaleOf(
   return live ?? SKILL_LEVEL_SCALES.find((candidate) => candidate.key === scale)!;
 }
 
-/** "Familiar · Worked in it · Qualified" */
-export function levelLadder(scale: Pick<SkillLevelScaleView, 'levels'>): string {
-  return scale.levels.map((level) => level.label.en).join(' · ');
+/**
+ * A scale's current rungs, lowest first. UX phase B3a: `levels` also holds the
+ * legacy levels (values that left the ladder but stay valid on stored picks),
+ * which `legacyLevels` names; the editor shows the ladder without them.
+ */
+export function currentRungs(
+  scale: Pick<SkillLevelScaleView, 'levels' | 'legacyLevels'>,
+): SkillLevelView[] {
+  const legacy = new Set((scale.legacyLevels ?? []).map((level) => level.value));
+  return scale.levels.filter((level) => !legacy.has(level.value));
+}
+
+/** "Familiarity · Work experience · Qualified" */
+export function levelLadder(scale: Pick<SkillLevelScaleView, 'levels' | 'legacyLevels'>): string {
+  return currentRungs(scale)
+    .map((level) => level.label.en)
+    .join(' · ');
 }
 
 export interface LevelScaleChoice {
@@ -81,7 +98,7 @@ export function levelScaleChoices(
     ...SkillLevelScaleValues.map((key) => ({
       key,
       name: LEVEL_SCALE_LABELS[key],
-      levels: levelScaleOf(taxonomy, key).levels,
+      levels: currentRungs(levelScaleOf(taxonomy, key)),
     })),
   ];
 }

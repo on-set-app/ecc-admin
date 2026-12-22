@@ -69,7 +69,14 @@ export const ADMIN_SESSION = {
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
   expiresIn: 600,
-  user: { id: 'adm-1', role: 'ADMIN' as const, roleConfirmed: true, locale: 'en' },
+  user: {
+    id: 'adm-1',
+    role: 'ADMIN' as const,
+    roleConfirmed: true,
+    locale: 'en',
+    fullName: null,
+    email: 'admin@onset.dev',
+  },
 };
 
 export function json(body: unknown, status = 200): Response {

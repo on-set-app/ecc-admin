@@ -5,6 +5,7 @@ import {
   AuditOutlined,
   BarChartOutlined,
   ControlOutlined,
+  CustomerServiceOutlined,
   FileSearchOutlined,
   FlagOutlined,
   GiftOutlined,
@@ -18,7 +19,7 @@ import type { ReactNode } from 'react';
 
 import { QUEUE_META } from '@/lib/queues';
 import { ROUTES } from '@/lib/routes';
-import { AdminQueueKeys, type AdminQueueKey } from '@/shared';
+import { AdminQueueKeys, type AdminQueueKey, type AdminQueues } from '@/shared';
 
 // Sidebar = the back-office surface in the order an operator works it:
 // decide (Operate), understand (Insight), look things up (Records), and
@@ -30,6 +31,8 @@ export interface NavItem {
   icon: ReactNode;
   /** Queue whose counts badge this item. */
   queue?: AdminQueueKey;
+  /** A plain open count on the queues read that badges this item (not a queue: no SLA). */
+  openCount?: keyof Pick<AdminQueues, 'openSupportRequests'>;
 }
 
 export interface NavGroup {
@@ -56,6 +59,13 @@ export const NAV_GROUPS: NavGroup[] = [
       queueItem(AdminQueueKeys.REPORTS, <FlagOutlined />),
       { href: ROUTES.TALENT_BLOCKS, label: 'Talent blocks', icon: <StopOutlined /> },
       queueItem(AdminQueueKeys.BOOKING_ATTENTION, <AlertOutlined />),
+      // UX phase B8: the support inbox. Not a queue: no SLA or priority.
+      {
+        href: ROUTES.SUPPORT_REQUESTS,
+        label: 'Support requests',
+        icon: <CustomerServiceOutlined />,
+        openCount: 'openSupportRequests',
+      },
     ],
   },
   {

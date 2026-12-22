@@ -1,15 +1,25 @@
 import { render, screen, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type { AdminQueue } from '@/shared';
+import type { AdminQueue, AdminQueues } from '@/shared';
 
 vi.mock('motion/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('motion/react')>();
   return { ...actual, useReducedMotion: () => true };
 });
 
-import { needsYouLine } from './CommandCenter';
+// The Control Room reads, stubbed: the queues as each test sets them, the
+// KPI strip and the activity feed still loading.
+const metrics = vi.hoisted(() => ({ queues: undefined as AdminQueues | undefined }));
+vi.mock('@/api/metrics', () => ({
+  useQueuesQuery: () => ({ data: metrics.queues, isError: false, isFetching: false }),
+  useOverviewQuery: () => ({ data: undefined, isError: false, isFetching: false }),
+  useActivityQuery: () => ({ data: undefined, isError: false, isFetching: false }),
+}));
+
+import { CommandCenter, needsYouLine } from './CommandCenter';
 import { QueueCard } from './QueueCard';
+import { SupportCount } from './SupportCount';
 
 const NOW = Date.parse('2026-11-10T12:00:00Z');
 const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
@@ -93,5 +103,46 @@ describe('needsYouLine', () => {
     expect(needsYouLine({ open: 0, overdue: 0, atRisk: 0, focus: null })).toBe(
       'Every queue is clear.',
     );
+  });
+});
+
+describe('open support requests (UX phase B8)', () => {
+  const queues = (openSupportRequests?: number): AdminQueues => ({
+    queues: [projects, { ...projects, key: 'reports', open: 0, overdue: 0, atRisk: 0, oldest: [] }],
+    ...(openSupportRequests === undefined ? {} : { openSupportRequests }),
+    generatedAt: '2026-11-10T12:00:00.000Z',
+  });
+
+  it('shows the count with a link to the support inbox', () => {
+    render(<SupportCount open={3} />);
+    const card = screen.getByRole('article', { name: 'Support' });
+    expect(within(card).getByText('3')).toBeInTheDocument();
+    expect(within(card).getByText('open requests')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Review the support requests' })).toHaveAttribute(
+      'href',
+      '/support-requests',
+    );
+  });
+
+  it('reads one open request in the singular', () => {
+    render(<SupportCount open={1} />);
+    expect(screen.getByText('open request')).toBeInTheDocument();
+  });
+
+  it('sits beside the queue cards on the Command Center, zero included', () => {
+    metrics.queues = queues(0);
+    render(<CommandCenter />);
+    const section = screen.getByRole('region', { name: 'Queues' });
+    expect(within(section).getByRole('article', { name: 'Projects' })).toBeInTheDocument();
+    expect(within(section).getByRole('article', { name: 'Support' })).toHaveTextContent(
+      '0open requests',
+    );
+  });
+
+  it('is left out when the API sends no count', () => {
+    metrics.queues = queues();
+    render(<CommandCenter />);
+    expect(screen.getByRole('article', { name: 'Projects' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Support' })).toBeNull();
   });
 });

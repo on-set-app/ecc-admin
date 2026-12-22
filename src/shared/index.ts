@@ -14,3 +14,4 @@ export * from './dto/admin-user';
 export * from './dto/admin-moderation';
 export * from './dto/admin-booking-attention';
 export * from './dto/admin-metrics';
+export * from './dto/support';

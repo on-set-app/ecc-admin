@@ -11,6 +11,7 @@ import { ActivityPanel } from './ActivityPanel';
 import styles from './CommandCenter.module.css';
 import { KpiStrip } from './KpiStrip';
 import { QueueCard, QueueCardSkeleton } from './QueueCard';
+import { SupportCount } from './SupportCount';
 import { ErrorState } from '@/components/metrics/States';
 
 /** One line that answers "what needs me right now?". */
@@ -50,13 +51,19 @@ export function CommandCenter() {
             ))}
           </div>
         ) : (
-          <Stagger className={styles.queueGrid}>
-            {orderQueues(queues.data.queues).map((queue, index) => (
-              <StaggerItem key={queue.key} className={styles.queueCell}>
-                <QueueCard queue={queue} index={index} focus={summary?.focus === queue.key} />
-              </StaggerItem>
-            ))}
-          </Stagger>
+          <>
+            <Stagger className={styles.queueGrid}>
+              {orderQueues(queues.data.queues).map((queue, index) => (
+                <StaggerItem key={queue.key} className={styles.queueCell}>
+                  <QueueCard queue={queue} index={index} focus={summary?.focus === queue.key} />
+                </StaggerItem>
+              ))}
+            </Stagger>
+            {/* UX phase B8: absent from an API that predates the support inbox. */}
+            {queues.data.openSupportRequests !== undefined && (
+              <SupportCount open={queues.data.openSupportRequests} />
+            )}
+          </>
         )}
       </section>
 

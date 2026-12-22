@@ -40,4 +40,13 @@ describe('navItems', () => {
       item: { label: 'Project types' },
     });
   });
+
+  it('lists Support requests at the end of Operate, active on its page', () => {
+    const operate = NAV_GROUPS.find((g) => g.label === 'Operate')!;
+    expect(operate.items.at(-1)?.href).toBe(ROUTES.SUPPORT_REQUESTS);
+    expect(activeNav('/support-requests')).toMatchObject({
+      group: 'Operate',
+      item: { label: 'Support requests' },
+    });
+  });
 });

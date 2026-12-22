@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
@@ -151,6 +152,37 @@ describe('/users/[id]', () => {
     expect(accountTypeReads()).toBe(0);
   });
 
+  it('lists a general report the user filed, which has no subject id (UX phase B8)', async () => {
+    serve({
+      ...TALENT_DETAIL,
+      recent: {
+        ...TALENT_DETAIL.recent,
+        reportsFiled: [
+          {
+            id: 'r-general',
+            subjectType: 'GENERAL',
+            subjectId: null,
+            reason: 'SUSPICIOUS_CASTING',
+            notes: 'A casting call asked me to pay.',
+            flagged: false,
+            status: 'OPEN',
+            priority: 'HIGH',
+            createdAt: '2026-12-21T10:00:00.000Z',
+            resolvedAt: null,
+            resolutionNote: null,
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('tab', { name: 'Reports filed (1)' }));
+    const row = (await screen.findByText('Suspicious casting')).closest('tr')!;
+    expect(within(row).getByText('General concern')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent('null');
+  });
+
   it("shows a producer's account, contact person, about, links and business verification", async () => {
     serve(PRODUCER_DETAIL);
     renderPage();
@@ -172,5 +204,42 @@ describe('/users/[id]', () => {
     expect(entity.nextElementSibling).toHaveTextContent('Company');
     expect(within(card).getByTestId('producer-case-summary')).toHaveTextContent('Approved');
     expect(accountTypeReads()).toBe(1);
+    // An API that predates UX phase B3b sends no country or portfolio.
+    expect(within(card).queryByText('Country')).toBeNull();
+    expect(within(card).queryByTestId('producer-portfolio')).toBeNull();
+  });
+
+  it("shows a producer's country and portfolio links (UX phase B3b)", async () => {
+    serve({
+      ...PRODUCER_DETAIL,
+      producerProfile: {
+        ...PRODUCER_DETAIL.producerProfile!,
+        country: 'AE',
+        governorate: 'Dubai',
+        city: 'Dubai',
+        portfolioLinks: ['https://vimeo.com/nilefilms', 'https://nilefilms.example/work'],
+      },
+    });
+    renderPage();
+
+    const card = await screen.findByTestId('profile-card');
+    const country = within(card).getByText('Country').closest('.ant-descriptions-item-label')!;
+    expect(country.nextElementSibling).toHaveTextContent('United Arab Emirates (AE)');
+    const portfolio = within(card).getByTestId('producer-portfolio');
+    expect(
+      within(portfolio).getByRole('link', { name: 'https://vimeo.com/nilefilms' }),
+    ).toHaveAttribute('href', 'https://vimeo.com/nilefilms');
+    expect(within(portfolio).getAllByRole('link')).toHaveLength(2);
+  });
+
+  it("labels a talent's visibility as stored, the new value included (UX phase B3a)", async () => {
+    serve({
+      ...TALENT_DETAIL,
+      talentProfile: { ...TALENT_DETAIL.talentProfile!, visibility: 'VERIFIED_PRODUCERS' },
+    });
+    renderPage();
+
+    const card = await screen.findByTestId('profile-card');
+    expect(within(card).getByText('Verified producers only')).toBeInTheDocument();
   });
 });

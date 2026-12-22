@@ -248,6 +248,38 @@
   color: var(--accent-contrast);
 }
 
+/* ---------- Support count (UX phase B8): beside the queues, not one ---------- */
+
+.supportStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+  padding: 12px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.supportCountRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.supportCount {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.supportStrip .reviewLink {
+  margin-left: auto;
+}
+
 /* ---------- Lower row: KPIs + activity ---------- */
 
 .lower {

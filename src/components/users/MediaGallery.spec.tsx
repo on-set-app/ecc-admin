@@ -98,4 +98,31 @@ describe('<MediaGallery>', () => {
     expect(container.querySelector('audio')).toBeNull();
     expect(screen.queryByText(/Voice samples/)).toBeNull();
   });
+
+  it('plays the voice sample, outside the photos and videos (UX phase B3b)', () => {
+    const { container } = render(
+      <MediaGallery
+        assets={[
+          asset({ id: 'm1' }),
+          asset({
+            id: 'a1',
+            kind: 'AUDIO',
+            url: 'http://localhost:3000/dev-uploads/talent/t1/audio/voice.m4a',
+            mimeType: 'audio/mp4',
+            durationMs: 42_000,
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Photos (1)')).toBeInTheDocument();
+    expect(screen.getByTestId('voice-sample')).toHaveTextContent('Voice sample');
+    const audio = container.querySelector('audio')!;
+    expect(audio).toHaveAttribute(
+      'src',
+      'http://localhost:3000/dev-uploads/talent/t1/audio/voice.m4a',
+    );
+    expect(audio).toHaveAttribute('preload', 'none');
+    expect(screen.getByText('0:42')).toBeInTheDocument();
+  });
 });

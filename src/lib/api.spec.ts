@@ -8,7 +8,14 @@ const PAIR = {
   accessToken: 'access-1',
   refreshToken: 'refresh-1',
   expiresIn: 600,
-  user: { id: 'adm-1', role: 'ADMIN' as const, roleConfirmed: true, locale: 'en' },
+  user: {
+    id: 'adm-1',
+    role: 'ADMIN' as const,
+    roleConfirmed: true,
+    locale: 'en',
+    fullName: null,
+    email: 'admin@onset.dev',
+  },
 };
 const ROTATED = { ...PAIR, accessToken: 'access-2', refreshToken: 'refresh-2' };
 

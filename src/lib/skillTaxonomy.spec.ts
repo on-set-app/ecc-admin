@@ -13,6 +13,7 @@ import {
   cleanLabel,
   findDuplicateSkill,
   findSection,
+  currentRungs,
   LEVEL_SCALE_LABELS,
   levelLadder,
   levelScaleChoices,
@@ -170,13 +171,35 @@ describe('level scales', () => {
           : scale,
       ),
     };
-    expect(levelLadder(levelScaleOf(relabelled, 'LICENCE'))).toBe('Rung 1 · Rung 2 · Rung 3');
+    // The legacy levels among them stay out of the ladder (UX phase B3a).
+    expect(levelLadder(levelScaleOf(relabelled, 'LICENCE'))).toBe('Rung 1 · Rung 3 · Rung 4');
+  });
+
+  it('leaves the legacy levels out of a ladder', () => {
+    const pro = levelScaleOf(TAXONOMY, 'PRO');
+    expect(pro.levels.map((l) => l.label.en)).toEqual([
+      'Beginner',
+      'Hobby',
+      'Intermediate',
+      'Advanced',
+      'Professional',
+    ]);
+    expect(currentRungs(pro).map((l) => l.label.en)).toEqual([
+      'Beginner',
+      'Intermediate',
+      'Advanced',
+    ]);
+    expect(levelLadder(pro)).toBe('Beginner · Intermediate · Advanced');
+    // A server that predates legacyLevels: every level is a rung.
+    expect(levelLadder({ levels: pro.levels })).toBe(
+      'Beginner · Hobby · Intermediate · Advanced · Professional',
+    );
   });
 
   it('falls back to the shared scales when the taxonomy predates levelScales', () => {
     const older = { ...TAXONOMY, levelScales: [] };
     expect(levelLadder(levelScaleOf(older, 'BACKGROUND'))).toBe(
-      'Familiar · Worked in it · Qualified',
+      'Familiarity · Work experience · Qualified',
     );
     expect(levelLadder(levelScaleOf(undefined, 'LANG'))).toBe(
       SKILL_LEVEL_SCALES.find((s) => s.key === 'LANG')!
@@ -185,18 +208,33 @@ describe('level scales', () => {
     );
   });
 
-  it('offers all four scales, named, in the shared order, after no scale', () => {
+  it('offers every scale, named, in the shared order, after no scale', () => {
     const choices = levelScaleChoices(TAXONOMY);
-    expect(choices.map((c) => c.key)).toEqual([null, 'LANG', 'PRO', 'BACKGROUND', 'LICENCE']);
+    expect(choices.map((c) => c.key)).toEqual([
+      null,
+      'LANG',
+      'PRO',
+      'BACKGROUND',
+      'LICENCE',
+      'STUNT',
+      'ACCENT',
+    ]);
     expect(choices.map((c) => c.name)).toEqual([
       'No levels',
       'Language level',
       'Proficiency level',
       'Professional background',
       'Driving licence',
+      'Stunt qualification',
+      'Accent performance',
     ]);
     expect(choices[0].levels).toEqual([]);
-    expect(choices[4].levels.map((l) => l.value)).toEqual(['بتعلم', 'معايا رخصة', 'محترف']);
+    // Current rungs only: the legacy بتعلم and محترف stay valid but are not offered.
+    expect(choices[4].levels.map((l) => l.value)).toEqual([
+      'من غير رخصة',
+      'رخصة منتهية',
+      'معايا رخصة',
+    ]);
   });
 });
 
