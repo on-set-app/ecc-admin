@@ -30,6 +30,12 @@ describe('enumLabel', () => {
     expect(enumLabel('AGENCY_CREDENTIALS')).toBe('Agency credentials');
   });
 
+  it('labels the general report and its two reasons (UX phase B8)', () => {
+    expect(enumLabel('GENERAL')).toBe('General concern');
+    expect(enumLabel('SUSPICIOUS_CASTING')).toBe('Suspicious casting');
+    expect(enumLabel('PRIVACY_CONCERN')).toBe('Privacy concern');
+  });
+
   it('renders a dash for a missing value', () => {
     expect(enumLabel(null)).toBe('—');
   });

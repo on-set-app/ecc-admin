@@ -40,13 +40,12 @@ import {
   isTerminalReportStatus,
   reportActionErrorMessage,
 } from '@/lib/reportErrors';
-import { subjectHref } from '@/lib/reportSubject';
+import { isGeneralReport, reportActionsFor, subjectHref } from '@/lib/reportSubject';
 import { REPORT_LINK_PARAM } from '@/lib/routes';
 import { ALL_FILTER, readEnumParam, withParams } from '@/lib/urlFilters';
 import {
   MODERATION_REASON_MAX_LENGTH,
   ReportPriorityValues,
-  ReportResolutionActionValues,
   ReportSourceValues,
   ReportStatusValues,
   type AdminReportView,
@@ -72,6 +71,46 @@ const ACTION_EFFECTS: Record<ReportResolutionAction, string> = {
 };
 const MESSAGE_HIDE_EFFECT =
   'The message text is replaced with “[hidden]” for everyone. This cannot be undone; the author is notified.';
+/** UX phase B8: a general report has no subject, so Dismiss is its only action. */
+const GENERAL_DISMISS_EFFECT =
+  'A general concern has no subject to warn or hide, so Dismiss is the only action. The reporter is told the report was reviewed.';
+
+/** The queue's Subject cell: what was reported, or the general concern's own notes. */
+function SubjectCell({ report: r }: { report: AdminReportView }) {
+  if (isGeneralReport(r)) {
+    return (
+      <Space orientation="vertical" size={0}>
+        <Typography.Text>{enumLabel(r.subjectType)}</Typography.Text>
+        {r.notes && (
+          <Typography.Text
+            type="secondary"
+            className="block max-w-xs truncate text-xs"
+            title={r.notes}
+            data-testid="general-report-notes"
+          >
+            {r.notes}
+          </Typography.Text>
+        )}
+      </Space>
+    );
+  }
+  return (
+    <Space orientation="vertical" size={0}>
+      <Typography.Text>
+        {r.subject?.title ?? enumLabel(r.subjectType)}
+        {r.subject?.hiddenAt && (
+          <Tag color="error" className="!ml-2">
+            Hidden
+          </Tag>
+        )}
+      </Typography.Text>
+      <Typography.Text type="secondary" className="text-xs">
+        {enumLabel(r.subjectType)}
+        {r.subject && !r.subject.exists && ' · no longer exists'}
+      </Typography.Text>
+    </Space>
+  );
+}
 
 function ReportsQueue() {
   const params = useSearchParams();
@@ -100,6 +139,8 @@ function ReportsQueue() {
   const list = useAdminReportsQuery({ status, priority, source });
   const linked = useAdminReportQuery(activeLink);
   const selected = picked ?? (activeLink ? linked.data : undefined) ?? null;
+  /** UX phase B8: a report about no particular subject; Dismiss is its only action. */
+  const general = selected !== null && isGeneralReport(selected);
   const review = useReviewReportMutation();
   const resolve = useResolveReportMutation();
 
@@ -135,22 +176,7 @@ function ReportsQueue() {
       title: 'Subject',
       key: 'subject',
       minWidth: 180,
-      render: (_, r) => (
-        <Space orientation="vertical" size={0}>
-          <Typography.Text>
-            {r.subject?.title ?? enumLabel(r.subjectType)}
-            {r.subject?.hiddenAt && (
-              <Tag color="error" className="!ml-2">
-                Hidden
-              </Tag>
-            )}
-          </Typography.Text>
-          <Typography.Text type="secondary" className="text-xs">
-            {enumLabel(r.subjectType)}
-            {r.subject && !r.subject.exists && ' · no longer exists'}
-          </Typography.Text>
-        </Space>
-      ),
+      render: (_, r) => <SubjectCell report={r} />,
     },
     {
       title: 'Filed',
@@ -214,8 +240,10 @@ function ReportsQueue() {
       };
       try {
         await toast.promise(resolve.mutateAsync({ id: reportId, input: body }), {
-          loading: 'Resolving…',
-          success: 'Report resolved — the reporter is notified',
+          loading: general ? 'Dismissing…' : 'Resolving…',
+          success: general
+            ? 'Report dismissed — the reporter is notified'
+            : 'Report resolved — the reporter is notified',
           error: reportActionErrorMessage,
         });
         close();
@@ -234,8 +262,10 @@ function ReportsQueue() {
   };
 
   const href = selected ? subjectHref(selected) : null;
-  const hideEffect =
-    selected?.subjectType === 'MESSAGE' && action === 'RESOLVE_HIDE_SUBJECT'
+  const actions = selected ? reportActionsFor(selected) : [];
+  const hideEffect = general
+    ? GENERAL_DISMISS_EFFECT
+    : selected?.subjectType === 'MESSAGE' && action === 'RESOLVE_HIDE_SUBJECT'
       ? MESSAGE_HIDE_EFFECT
       : action
         ? ACTION_EFFECTS[action]
@@ -316,7 +346,7 @@ function ReportsQueue() {
                   icon={<CheckOutlined />}
                   onClick={() => setResolveOpen(true)}
                 >
-                  Resolve
+                  {general ? 'Dismiss' : 'Resolve'}
                 </Button>
               )}
             </Space>
@@ -327,25 +357,31 @@ function ReportsQueue() {
       </Drawer>
 
       <Modal
-        title="Resolve report"
+        title={general ? 'Dismiss report' : 'Resolve report'}
         open={resolveOpen}
         onCancel={() => setResolveOpen(false)}
         onOk={onResolve}
-        okText={action === 'RESOLVE_HIDE_SUBJECT' ? 'Hide & resolve' : 'Resolve'}
+        okText={
+          general ? 'Dismiss' : action === 'RESOLVE_HIDE_SUBJECT' ? 'Hide & resolve' : 'Resolve'
+        }
         okButtonProps={{ loading: resolve.isPending, danger: action === 'RESOLVE_HIDE_SUBJECT' }}
         destroyOnHidden
       >
-        <Form form={resolveForm} layout="vertical" preserve={false}>
+        <Form
+          form={resolveForm}
+          layout="vertical"
+          preserve={false}
+          // A general report's one action is picked for the admin.
+          initialValues={general ? { action: 'DISMISS' } : undefined}
+        >
           <Form.Item
             name="action"
             label="Action"
             rules={[{ required: true, message: 'Pick an action' }]}
           >
             <Select
-              options={ReportResolutionActionValues.map((a) => ({
-                value: a,
-                label: ACTION_LABELS[a],
-              }))}
+              disabled={general}
+              options={actions.map((a) => ({ value: a, label: ACTION_LABELS[a] }))}
             />
           </Form.Item>
           {hideEffect && (

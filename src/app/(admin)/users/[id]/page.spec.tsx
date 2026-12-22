@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
@@ -149,6 +150,37 @@ describe('/users/[id]', () => {
     ]);
     // A talent has no producer account to label.
     expect(accountTypeReads()).toBe(0);
+  });
+
+  it('lists a general report the user filed, which has no subject id (UX phase B8)', async () => {
+    serve({
+      ...TALENT_DETAIL,
+      recent: {
+        ...TALENT_DETAIL.recent,
+        reportsFiled: [
+          {
+            id: 'r-general',
+            subjectType: 'GENERAL',
+            subjectId: null,
+            reason: 'SUSPICIOUS_CASTING',
+            notes: 'A casting call asked me to pay.',
+            flagged: false,
+            status: 'OPEN',
+            priority: 'HIGH',
+            createdAt: '2026-12-21T10:00:00.000Z',
+            resolvedAt: null,
+            resolutionNote: null,
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('tab', { name: 'Reports filed (1)' }));
+    const row = (await screen.findByText('Suspicious casting')).closest('tr')!;
+    expect(within(row).getByText('General concern')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent('null');
   });
 
   it("shows a producer's account, contact person, about, links and business verification", async () => {

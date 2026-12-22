@@ -30,9 +30,14 @@ export const ENUM_LABELS: Readonly<Record<string, string>> = {
   FAKE_PROFILE: 'Fake profile',
   MINOR_SAFETY: 'Minor safety',
   INAPPROPRIATE_CONTENT: 'Inappropriate content',
+  // UX phase B8: the reasons only a general report takes
+  SUSPICIOUS_CASTING: 'Suspicious casting',
+  PRIVACY_CONCERN: 'Privacy concern',
   // Report subjects
   TALENT_PROFILE: 'Talent profile',
   PRODUCER_PROFILE: 'Producer profile',
+  // UX phase B8: a report about no particular subject
+  GENERAL: 'General concern',
   // Report actions
   DISMISS: 'Dismiss',
   RESOLVE_WARN: 'Warn',

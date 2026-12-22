@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AdminReportSubject } from '@/shared';
 
-import { subjectHref } from './reportSubject';
+import { isGeneralReport, reportActionsFor, subjectHref } from './reportSubject';
 
 const subject = (over: Partial<AdminReportSubject> = {}): AdminReportSubject => ({
   exists: true,
@@ -31,5 +31,25 @@ describe('subjectHref', () => {
     expect(
       subjectHref({ subjectType: 'MESSAGE', subject: subject({ ownerUserId: null }) }),
     ).toBeNull();
+  });
+
+  it('has no target for a general report, which has no subject', () => {
+    expect(subjectHref({ subjectType: 'GENERAL', subject: null })).toBeNull();
+  });
+});
+
+describe('general reports', () => {
+  it('tells a general report from a targeted one', () => {
+    expect(isGeneralReport({ subjectType: 'GENERAL' })).toBe(true);
+    expect(isGeneralReport({ subjectType: 'PRODUCER_PROFILE' })).toBe(false);
+  });
+
+  it('offers Dismiss only on a general report, every action on a targeted one', () => {
+    expect(reportActionsFor({ subjectType: 'GENERAL' })).toEqual(['DISMISS']);
+    expect(reportActionsFor({ subjectType: 'MESSAGE' })).toEqual([
+      'DISMISS',
+      'RESOLVE_HIDE_SUBJECT',
+      'RESOLVE_WARN',
+    ]);
   });
 });
