@@ -53,7 +53,7 @@ export function ReportFacts({ report }: { report: AdminReportView }) {
       {hasBlockDetails(report) && (
         <Descriptions.Item label="Block reason">
           <span data-testid="report-block-reason">{blockReasonText(report.blockReason)}</span>
-          {report.subjectType === PRODUCER_PROFILE && (
+          {report.subjectType === PRODUCER_PROFILE && report.subjectId && (
             <>
               {' · '}
               <Link href={producerBlocksPath(report.subjectId)}>Blocks of this producer</Link>
@@ -73,11 +73,13 @@ export function ReportFacts({ report }: { report: AdminReportView }) {
       {report.resolutionNote && (
         <Descriptions.Item label="Resolution note">{report.resolutionNote}</Descriptions.Item>
       )}
-      <Descriptions.Item label="Subject id">
-        <Typography.Text copyable className="text-xs">
-          {report.subjectId}
-        </Typography.Text>
-      </Descriptions.Item>
+      {report.subjectId && (
+        <Descriptions.Item label="Subject id">
+          <Typography.Text copyable className="text-xs">
+            {report.subjectId}
+          </Typography.Text>
+        </Descriptions.Item>
+      )}
     </Descriptions>
   );
 }

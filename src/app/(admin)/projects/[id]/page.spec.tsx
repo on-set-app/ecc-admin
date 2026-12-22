@@ -62,6 +62,7 @@ const PROJECT: ProjectView = {
   lng: null,
   status: 'PENDING_REVIEW',
   rolesFrozen: false,
+  canAddRoles: false,
   moderatedAt: null,
   moderatedBy: null,
   closedAt: null,

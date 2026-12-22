@@ -11,6 +11,7 @@ FILES=(
   constants/trust.ts
   constants/account-lifecycle.ts
   constants/referral.ts
+  constants/consents.ts
   taxonomy/egypt.ts
   taxonomy/skills.ts
   taxonomy/skill-taxonomy.ts
@@ -22,6 +23,7 @@ FILES=(
   taxonomy/project-types.ts
   taxonomy/project-type-seed.ts
   taxonomy/profile.ts
+  taxonomy/countries.ts
   dto/common.ts
   dto/name.ts
   dto/auth.ts
@@ -40,6 +42,10 @@ FILES=(
   dto/admin-talent-block.ts
   dto/producer.ts
   dto/talent.ts
+  dto/safe-text.ts
+  dto/consent.ts
+  dto/skill-level-criteria.ts
+  dto/support.ts
 )
 for f in "${FILES[@]}"; do
   mkdir -p "$DST/$(dirname "$f")"

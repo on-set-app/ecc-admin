@@ -15,7 +15,14 @@ const ADMIN_PAIR = {
   accessToken: 'a',
   refreshToken: 'r',
   expiresIn: 600,
-  user: { id: 'adm-1', role: 'ADMIN' as const, roleConfirmed: true, locale: 'en' },
+  user: {
+    id: 'adm-1',
+    role: 'ADMIN' as const,
+    roleConfirmed: true,
+    locale: 'en',
+    fullName: null,
+    email: 'admin@onset.dev',
+  },
 };
 
 describe('<Authentication>', () => {

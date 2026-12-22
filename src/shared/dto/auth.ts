@@ -3,7 +3,11 @@ import {
   REFERRAL_CODE_INPUT_MAX_LENGTH,
   REFERRAL_DEVICE_ID_MAX_LENGTH,
 } from "../constants/referral";
-import { UserRoleValues } from "../enums";
+import {
+  AccountPlanValues,
+  AccountTypeChoiceValues,
+  UserRoleValues,
+} from "../enums";
 import { SafeNameField } from "./name";
 import { EgyptPhone, toAsciiDigits } from "./phone";
 
@@ -75,6 +79,9 @@ export const SignupConsentInput = z.object({
   termsVersion: z.string().trim().min(1).max(40),
   privacyVersion: z.string().trim().min(1).max(40),
   locale: z.enum(["en", "ar"]),
+  // UX phase B1: the sign-up tick confirming the person is an adult; one of
+  // SIGNUP_AGE_CONFIRMATION_VERSIONS. Optional: old builds do not send it.
+  ageConfirmationVersion: z.string().trim().min(1).max(40).optional(),
 });
 export type SignupConsentInput = z.infer<typeof SignupConsentInput>;
 
@@ -124,11 +131,41 @@ export const TokenPair = z.object({
     role: z.enum(UserRoleValues),
     roleConfirmed: z.boolean(),
     locale: z.string(),
+    // Round 4: the account's full name, null until the name step (PATCH
+    // /v1/me, or the email-code sign-up's signup block) sets it. On every
+    // token response, so the app can tell someone who quit before the name
+    // step.
+    fullName: z.string().nullable(),
+    // Round 4: the account's sign-in email as stored (trimmed, lower-cased);
+    // null for a phone-only account. On every token response.
+    email: z.string().nullable(),
+    // UX phase B1: false only for a password sign-up that has not proved its
+    // address with the emailed code yet. Always sent; optional for clients
+    // that read an older server.
+    emailVerified: z.boolean().optional(),
+    // UX phase B4: the account's plan and when it last changed (null until
+    // the first change). On every mobile token response; optional so older
+    // readers and admin token answers (which have none) still parse.
+    plan: z.enum(AccountPlanValues).optional(),
+    planChangedAt: z.string().nullable().optional(),
+    // UX phase B7: true on a guardian account (B1 type GUARDIAN), absent on
+    // every other account. A guardian without a profile goes to guardian
+    // setup, not to the talent setup.
+    guardian: z.literal(true).optional(),
   }),
-  // Only on POST /auth/otp/verify: true when this call created the account.
+  // True only when this call created the account; false otherwise (a
+  // sign-in, a sign-up that became a sign-in, an Apple/Google link, a
+  // reset). Sent by POST /auth/otp/verify and, since round 4, by
+  // /auth/password/signup, /auth/password/login, /auth/password/reset,
+  // /auth/apple and /auth/google. Absent on /auth/role and /auth/refresh.
+  // The app decides the name step from user.fullName, not from this.
   isNewAccount: z.boolean().optional(),
 });
 export type TokenPair = z.infer<typeof TokenPair>;
+
+// UX phase B1: GET /v1/me answers the same object as TokenPair.user.
+export const SessionUser = TokenPair.shape.user;
+export type SessionUser = z.infer<typeof SessionUser>;
 
 export const RefreshInput = z.object({
   refreshToken: z.string().min(1),
@@ -167,3 +204,198 @@ export const SetRoleInput = z
     }
   });
 export type SetRoleInput = z.infer<typeof SetRoleInput>;
+
+// =============================================================================
+// Round 4: email + password, Apple and Google sign-in
+// (docs/round-4/AUTH-CONTRACT.md). Every success that signs someone in
+// answers the TokenPair above with `isNewAccount`. The email-code doors
+// above keep working unchanged.
+// =============================================================================
+
+/** The password policy (owner decision b): 8–128 characters, not only spaces. */
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+export type PasswordProblem = "TOO_SHORT" | "TOO_LONG" | "BLANK";
+
+/**
+ * Unicode NFKC, applied before the policy check and before hashing or
+ * verifying, so the same password typed on two keyboards (composed vs
+ * decomposed letters, Arabic presentation forms, full-width digits) is the
+ * same password. Nothing else is changed: no trimming, no case folding.
+ */
+export function normalizePassword(raw: string): string {
+  return raw.normalize("NFKC");
+}
+
+/**
+ * Why a new password breaks the policy, or null. Lengths count characters
+ * (code points) of the normalised password, not bytes or UTF-16 units.
+ */
+export function passwordProblem(raw: string): PasswordProblem | null {
+  const password = normalizePassword(raw);
+  if (password.trim().length === 0) return "BLANK";
+  const length = [...password].length;
+  if (length < PASSWORD_MIN_LENGTH) return "TOO_SHORT";
+  if (length > PASSWORD_MAX_LENGTH) return "TOO_LONG";
+  return null;
+}
+
+// The password is any string here; the service checks the policy and answers
+// WEAK_PASSWORD (never VALIDATION_FAILED) for a short, long or blank one.
+const PasswordField = z.string();
+
+const ReferralCodeField = z.string().max(REFERRAL_CODE_INPUT_MAX_LENGTH);
+const DeviceIdField = z.string().trim().max(REFERRAL_DEVICE_ID_MAX_LENGTH);
+
+/**
+ * POST /v1/auth/password/signup. With `role` (older app builds) the account
+ * is created with its role set; UX phase B1: without it, with no type yet
+ * (POST /v1/auth/account-type sets it, and takes the referral code then).
+ */
+export const PasswordSignupInput = z.object({
+  email: LoginEmail,
+  password: PasswordField,
+  role: z.enum(SelectableRoleValues).optional(),
+  // As on POST /auth/role (referral contract §4): required for TALENT while
+  // the switch is on, ignored for PRODUCER and when `role` is absent.
+  referralCode: ReferralCodeField.optional(),
+  deviceId: DeviceIdField.optional(),
+  consent: SignupConsentInput,
+});
+export type PasswordSignupInput = z.infer<typeof PasswordSignupInput>;
+
+/** POST /v1/auth/password/login */
+export const PasswordLoginInput = z.object({
+  email: LoginEmail,
+  password: PasswordField,
+});
+export type PasswordLoginInput = z.infer<typeof PasswordLoginInput>;
+
+/** POST /v1/auth/password/forgot — 204 whatever the address. */
+export const PasswordForgotInput = z.object({
+  email: LoginEmail,
+  // Language of the email when the address has no saved locale; an existing
+  // account always gets its own (as on otp/request).
+  locale: LoginLocale.optional(),
+});
+export type PasswordForgotInput = z.infer<typeof PasswordForgotInput>;
+
+/**
+ * POST /v1/auth/password/reset. UX phase B1: the 6-digit code emailed by
+ * forgot, with the address it went to. The link shape (`token` from a link
+ * emailed before codes replaced links) is still accepted until those links
+ * expire.
+ */
+export const PasswordResetWithCodeInput = z.object({
+  email: LoginEmail,
+  code: OtpCode,
+  newPassword: PasswordField,
+});
+export type PasswordResetWithCodeInput = z.infer<
+  typeof PasswordResetWithCodeInput
+>;
+
+export const PasswordResetWithLinkInput = z.object({
+  token: z.string().max(1024),
+  password: PasswordField,
+});
+export type PasswordResetWithLinkInput = z.infer<
+  typeof PasswordResetWithLinkInput
+>;
+
+export const PasswordResetInput = z.union([
+  PasswordResetWithCodeInput,
+  PasswordResetWithLinkInput,
+]);
+export type PasswordResetInput = z.infer<typeof PasswordResetInput>;
+
+/**
+ * "signin": only an existing account (404 ACCOUNT_NOT_FOUND otherwise).
+ * "signup": an existing account signs in (role, referral and consent are
+ * then ignored); otherwise consent is required to create one, with its role
+ * set when `role` is sent and, UX phase B1, with no type yet when it is not.
+ */
+export const SocialIntentValues = ["signup", "signin"] as const;
+export type SocialIntent = (typeof SocialIntentValues)[number];
+
+// Apple identity tokens and Google ID tokens are ~1 KB; this only bounds input.
+const SOCIAL_TOKEN_MAX_LENGTH = 8192;
+const RAW_NONCE_MAX_LENGTH = 256;
+
+const SocialSignupFields = {
+  intent: z.enum(SocialIntentValues),
+  role: z.enum(SelectableRoleValues).optional(),
+  referralCode: ReferralCodeField.optional(),
+  deviceId: DeviceIdField.optional(),
+  consent: SignupConsentInput.optional(),
+};
+
+/** POST /v1/auth/apple */
+export const AppleSignInInput = z.object({
+  identityToken: z.string().min(1).max(SOCIAL_TOKEN_MAX_LENGTH),
+  // The value whose SHA-256 (lowercase hex) the app passed to Apple as the
+  // nonce. Required.
+  rawNonce: z.string().min(1).max(RAW_NONCE_MAX_LENGTH),
+  // Apple sends the name to the app on the very first authorisation only.
+  fullName: z
+    .object({
+      givenName: z.string().max(120).nullish(),
+      familyName: z.string().max(120).nullish(),
+    })
+    .nullish(),
+  ...SocialSignupFields,
+});
+export type AppleSignInInput = z.infer<typeof AppleSignInInput>;
+
+/** POST /v1/auth/google */
+export const GoogleSignInInput = z.object({
+  idToken: z.string().min(1).max(SOCIAL_TOKEN_MAX_LENGTH),
+  // Optional. When sent, the app passed its SHA-256 (lowercase hex) to
+  // Google as the nonce; see the contract for the exact rule.
+  rawNonce: z.string().min(1).max(RAW_NONCE_MAX_LENGTH).optional(),
+  ...SocialSignupFields,
+});
+export type GoogleSignInInput = z.infer<typeof GoogleSignInInput>;
+
+// =============================================================================
+// UX phase B1: email verification by code and the account type chosen after
+// sign-up (docs/ux-phase/B1-sign-in.md).
+// =============================================================================
+
+/** POST /v1/auth/email/verify — the code emailed by .../verify/send. */
+export const EmailVerifyInput = z.object({
+  code: OtpCode,
+});
+export type EmailVerifyInput = z.infer<typeof EmailVerifyInput>;
+
+export const EmailVerifyResult = z.object({
+  emailVerified: z.boolean(),
+  // Present only when the proof unlinked an Apple/Google identity the
+  // provider had not vouched for: every session of the account then ended
+  // (the caller's too), and this is the caller's new one. Replace the
+  // stored tokens with it.
+  session: TokenPair.optional(),
+});
+export type EmailVerifyResult = z.infer<typeof EmailVerifyResult>;
+
+/**
+ * POST /v1/auth/account-type. `referralCode` and `deviceId` as on
+ * POST /auth/role: used for TALENT, ignored otherwise.
+ */
+export const SetAccountTypeInput = z.object({
+  type: z.enum(AccountTypeChoiceValues),
+  referralCode: ReferralCodeField.optional(),
+  deviceId: DeviceIdField.optional(),
+});
+export type SetAccountTypeInput = z.infer<typeof SetAccountTypeInput>;
+
+/**
+ * PATCH /v1/me — the name step. The password and Apple/Google sign-ups take
+ * no name (Apple's first-time name aside), so the app sends it here; the
+ * email-code sign-up keeps sending it in otp/verify's signup block.
+ */
+export const UpdateMeInput = z.object({
+  fullName: SafeNameField(2, 120),
+});
+export type UpdateMeInput = z.infer<typeof UpdateMeInput>;

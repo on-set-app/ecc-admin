@@ -23,10 +23,10 @@ export function ReportDetails({ report }: { report: AdminReportView }) {
           title={`This report is ${enumLabel(report.status).toLowerCase()} — the decision is final.`}
         />
       )}
-      {!subject.exists && (
+      {subject && !subject.exists && (
         <Alert type="warning" showIcon title="The reported subject no longer exists." />
       )}
-      {subject.hiddenAt && HIDEABLE.includes(report.subjectType) && (
+      {subject?.hiddenAt && report.subjectId && HIDEABLE.includes(report.subjectType) && (
         <VisibilityControls
           subjectType={report.subjectType as HideableSubjectType}
           subjectId={report.subjectId}
@@ -34,20 +34,22 @@ export function ReportDetails({ report }: { report: AdminReportView }) {
           hidden={{ hiddenAt: subject.hiddenAt, hiddenReason: null, hiddenBy: null }}
         />
       )}
-      <Descriptions size="small" column={1} title="Reported content">
-        <Descriptions.Item label="Subject">
-          {subject.title ?? enumLabel(report.subjectType)}
-        </Descriptions.Item>
-        <Descriptions.Item label="Preview">
-          <Typography.Paragraph
-            style={{ whiteSpace: 'pre-wrap' }}
-            className="!mb-0"
-            data-testid="subject-preview"
-          >
-            {subject.excerpt ?? '—'}
-          </Typography.Paragraph>
-        </Descriptions.Item>
-      </Descriptions>
+      {subject && (
+        <Descriptions size="small" column={1} title="Reported content">
+          <Descriptions.Item label="Subject">
+            {subject.title ?? enumLabel(report.subjectType)}
+          </Descriptions.Item>
+          <Descriptions.Item label="Preview">
+            <Typography.Paragraph
+              style={{ whiteSpace: 'pre-wrap' }}
+              className="!mb-0"
+              data-testid="subject-preview"
+            >
+              {subject.excerpt ?? '—'}
+            </Typography.Paragraph>
+          </Descriptions.Item>
+        </Descriptions>
+      )}
       <ReportFacts report={report} />
     </Space>
   );

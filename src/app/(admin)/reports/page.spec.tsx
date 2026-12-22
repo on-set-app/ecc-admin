@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createQueryClient } from '@/lib/queryClient';
 import { reportPath } from '@/lib/routes';
-import type { AdminReportView } from '@/shared';
+import type { AdminReportSubject, AdminReportView } from '@/shared';
 import { replace } from '@/test/urlRouter';
 
 import ReportsPage from './page';
@@ -22,6 +22,15 @@ vi.mock('@/lib/sound', async (importOriginal) => ({
 
 const API = 'http://localhost:3000/v1/admin/reports';
 
+const SUBJECT: AdminReportSubject = {
+  exists: true,
+  title: 'Nile Films',
+  excerpt: null,
+  ownerUserId: 'u-nile',
+  projectId: null,
+  hiddenAt: null,
+};
+
 const report = (overrides: Partial<AdminReportView>): AdminReportView => ({
   id: 'r1',
   subjectType: 'PRODUCER_PROFILE',
@@ -35,14 +44,7 @@ const report = (overrides: Partial<AdminReportView>): AdminReportView => ({
   resolvedAt: null,
   resolutionNote: null,
   reporter: { userId: 'u-mona', role: 'TALENT', displayName: 'Mona Adel', phone: null },
-  subject: {
-    exists: true,
-    title: 'Nile Films',
-    excerpt: null,
-    ownerUserId: 'u-nile',
-    projectId: null,
-    hiddenAt: null,
-  },
+  subject: SUBJECT,
   source: 'DIRECT',
   blockReason: null,
   ...overrides,
@@ -59,7 +61,7 @@ const QUEUE: AdminReportView[] = [
   report({
     id: 'r-direct',
     reason: 'FAKE_PROFILE',
-    subject: { ...report({}).subject, title: 'Delta Ads' },
+    subject: { ...SUBJECT, title: 'Delta Ads' },
     subjectId: 'pp-delta',
   }),
   // A block reason this build does not know: shown as stored.
@@ -67,13 +69,13 @@ const QUEUE: AdminReportView[] = [
     id: 'r-unknown',
     source: 'BLOCK',
     blockReason: 'RUDE_ON_SET',
-    subject: { ...report({}).subject, title: 'Cairo Casting' },
+    subject: { ...SUBJECT, title: 'Cairo Casting' },
   }),
   // A block that gave no reason still files a report.
   report({
     id: 'r-bare',
     source: 'BLOCK',
-    subject: { ...report({}).subject, title: 'Giza Studios' },
+    subject: { ...SUBJECT, title: 'Giza Studios' },
   }),
   // The talent reported first, then blocked: the block matched the open
   // report, raised it and filled in its block reason; it stays DIRECT.
@@ -83,7 +85,7 @@ const QUEUE: AdminReportView[] = [
     priority: 'HIGH',
     blockReason: 'HARASSMENT',
     subjectId: 'pp-sphinx',
-    subject: { ...report({}).subject, title: 'Sphinx Media' },
+    subject: { ...SUBJECT, title: 'Sphinx Media' },
   }),
 ];
 
@@ -126,7 +128,7 @@ const singleReads = () =>
 const LATER = report({
   id: 'r-later',
   subjectId: 'pp-lotus',
-  subject: { ...report({}).subject, title: 'Lotus Pictures' },
+  subject: { ...SUBJECT, title: 'Lotus Pictures' },
 });
 
 /** Set per test: what GET /admin/reports/:id answers. */

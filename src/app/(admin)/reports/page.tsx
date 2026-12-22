@@ -138,8 +138,8 @@ function ReportsQueue() {
       render: (_, r) => (
         <Space orientation="vertical" size={0}>
           <Typography.Text>
-            {r.subject.title ?? enumLabel(r.subjectType)}
-            {r.subject.hiddenAt && (
+            {r.subject?.title ?? enumLabel(r.subjectType)}
+            {r.subject?.hiddenAt && (
               <Tag color="error" className="!ml-2">
                 Hidden
               </Tag>
@@ -147,7 +147,7 @@ function ReportsQueue() {
           </Typography.Text>
           <Typography.Text type="secondary" className="text-xs">
             {enumLabel(r.subjectType)}
-            {!r.subject.exists && ' · no longer exists'}
+            {r.subject && !r.subject.exists && ' · no longer exists'}
           </Typography.Text>
         </Space>
       ),

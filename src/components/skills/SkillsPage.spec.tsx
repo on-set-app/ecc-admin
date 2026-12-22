@@ -195,7 +195,7 @@ describe('<SkillsPage>', () => {
     expect(await screen.findByText('3 stored levels will be cleared')).toBeInTheDocument();
   });
 
-  it("offers all four level scales with each rung's label and stored value", async () => {
+  it("offers every level scale with each current rung's label and stored value", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -210,6 +210,8 @@ describe('<SkillsPage>', () => {
       'Proficiency level',
       'Professional background',
       'Driving licence',
+      'Stunt qualification',
+      'Accent performance',
     ]);
     // The seed's Performance section is on the proficiency scale.
     expect(within(picker).getByRole('radio', { name: /^Proficiency level/ })).toBeChecked();
@@ -219,7 +221,7 @@ describe('<SkillsPage>', () => {
       within(licence)
         .getAllByRole('listitem')
         .map((rung) => rung.textContent),
-    ).toEqual(['Learnerبتعلم', 'Licensedمعايا رخصة', 'Professionalمحترف']);
+    ).toEqual(['Noneمن غير رخصة', 'Expiredرخصة منتهية', 'Validمعايا رخصة']);
   });
 
   it("sets a section's scale to one of the new ones", async () => {
@@ -254,8 +256,9 @@ describe('<SkillsPage>', () => {
     };
     renderPage();
 
+    // Steps 2 and 5 are the legacy Hobby and Professional: valid, but off the ladder.
     expect(
-      await screen.findByText(/Proficiency level: Step 1 · Step 2 · Step 3/),
+      await screen.findByText(/Proficiency level: Step 1 · Step 3 · Step 4$/),
     ).toBeInTheDocument();
   });
 
