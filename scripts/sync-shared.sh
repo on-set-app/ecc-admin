@@ -12,6 +12,8 @@ FILES=(
   constants/account-lifecycle.ts
   constants/referral.ts
   constants/consents.ts
+  constants/schedule.ts
+  scheduling/platform-day.ts
   taxonomy/egypt.ts
   taxonomy/skills.ts
   taxonomy/skill-taxonomy.ts
