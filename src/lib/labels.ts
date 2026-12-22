@@ -42,6 +42,8 @@ export const ENUM_LABELS: Readonly<Record<string, string>> = {
   DISMISS: 'Dismiss',
   RESOLVE_WARN: 'Warn',
   RESOLVE_HIDE_SUBJECT: 'Hide subject',
+  // UX phase B3a: profile visibility
+  VERIFIED_PRODUCERS: 'Verified producers only',
   // Booking-attention reasons
   MINOR_ROLE: 'Role for under-18s',
   // Pay
@@ -96,4 +98,20 @@ export function enumOptions<T extends string>(
   values: readonly T[],
 ): Array<{ value: T; label: string }> {
   return values.map((value) => ({ value, label: enumLabel(value) }));
+}
+
+const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+
+/**
+ * "Egypt (EG)" for an ISO 3166-1 alpha-2 code (UX phase B3b: a producer's
+ * country); the code alone when it has no English name.
+ */
+export function countryLabel(code: string): string {
+  let name: string | undefined;
+  try {
+    name = REGION_NAMES.of(code);
+  } catch {
+    name = undefined;
+  }
+  return name && name !== code ? `${name} (${code})` : code;
 }

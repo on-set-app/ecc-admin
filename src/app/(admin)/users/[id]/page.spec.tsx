@@ -204,5 +204,42 @@ describe('/users/[id]', () => {
     expect(entity.nextElementSibling).toHaveTextContent('Company');
     expect(within(card).getByTestId('producer-case-summary')).toHaveTextContent('Approved');
     expect(accountTypeReads()).toBe(1);
+    // An API that predates UX phase B3b sends no country or portfolio.
+    expect(within(card).queryByText('Country')).toBeNull();
+    expect(within(card).queryByTestId('producer-portfolio')).toBeNull();
+  });
+
+  it("shows a producer's country and portfolio links (UX phase B3b)", async () => {
+    serve({
+      ...PRODUCER_DETAIL,
+      producerProfile: {
+        ...PRODUCER_DETAIL.producerProfile!,
+        country: 'AE',
+        governorate: 'Dubai',
+        city: 'Dubai',
+        portfolioLinks: ['https://vimeo.com/nilefilms', 'https://nilefilms.example/work'],
+      },
+    });
+    renderPage();
+
+    const card = await screen.findByTestId('profile-card');
+    const country = within(card).getByText('Country').closest('.ant-descriptions-item-label')!;
+    expect(country.nextElementSibling).toHaveTextContent('United Arab Emirates (AE)');
+    const portfolio = within(card).getByTestId('producer-portfolio');
+    expect(
+      within(portfolio).getByRole('link', { name: 'https://vimeo.com/nilefilms' }),
+    ).toHaveAttribute('href', 'https://vimeo.com/nilefilms');
+    expect(within(portfolio).getAllByRole('link')).toHaveLength(2);
+  });
+
+  it("labels a talent's visibility as stored, the new value included (UX phase B3a)", async () => {
+    serve({
+      ...TALENT_DETAIL,
+      talentProfile: { ...TALENT_DETAIL.talentProfile!, visibility: 'VERIFIED_PRODUCERS' },
+    });
+    renderPage();
+
+    const card = await screen.findByTestId('profile-card');
+    expect(within(card).getByText('Verified producers only')).toBeInTheDocument();
   });
 });

@@ -51,6 +51,8 @@ interface MediaGalleryProps {
 export function MediaGallery({ assets }: MediaGalleryProps) {
   const photos = assets.filter((a) => a.kind === 'IMAGE');
   const videos = assets.filter((a) => a.kind === 'VIDEO');
+  // UX phase B3b: the one voice sample, outside the gallery.
+  const voice = assets.filter((a) => a.kind === 'AUDIO');
 
   if (assets.length === 0) {
     return (
@@ -103,6 +105,21 @@ export function MediaGallery({ assets }: MediaGalleryProps) {
                     width={VIDEO_WIDTH}
                     style={{ borderRadius: 6, background: '#000' }}
                   />
+                  <AssetBadges asset={a} />
+                </Space>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {voice.length > 0 && (
+          <div data-testid="voice-sample">
+            <Typography.Text strong>Voice sample</Typography.Text>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {voice.map((a) => (
+                <Space key={a.id} orientation="vertical" size={4}>
+                  {/* preload="none": nothing streams until a reviewer presses play. */}
+                  <audio src={a.url} controls preload="none" />
                   <AssetBadges asset={a} />
                 </Space>
               ))}
