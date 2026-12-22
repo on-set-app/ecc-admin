@@ -432,7 +432,11 @@ export const MODELING_TALENT_CATEGORIES = [
 export type ModelingTalentCategory =
   (typeof MODELING_TALENT_CATEGORIES)[number];
 
-/** The nine types a new picker offers, in picker order: every value but MODEL. */
+/**
+ * The nine types a picker in builds up to 21.1 offers, in picker order: every
+ * value but MODEL. Pickers that follow the new design offer the five
+ * (DESIGN_TALENT_TYPES, below).
+ */
 export const PICKABLE_TALENT_CATEGORIES = [
   "ACTOR",
   "COMMERCIAL_TALENT",
@@ -449,6 +453,85 @@ export const PICKABLE_TALENT_CATEGORIES = [
 >[];
 export type PickableTalentCategory =
   (typeof PICKABLE_TALENT_CATEGORIES)[number];
+
+// --- The design's five talent types (decision 2026-12-22) ---------------------
+// The new design offers five types. The stored values are not rewritten: a
+// stored value is folded into one of the five wherever it is read, matched
+// or filtered (shared/matching/categories-match.ts):
+//   - the four modeling kinds and MODEL read as MODEL, the kind kept as a
+//     detail (modelingKindsOf);
+//   - EXTRA reads as ACTOR, on talents and on roles. It is never offered
+//     again; a talent's stored EXTRA is kept while they keep Actor
+//     (keepStoredExtra), so the old answer can come back.
+// Builds that know the nine still send and read them: every one is still
+// accepted and returned as stored.
+
+/** The five types the new pickers offer, in picker order. */
+export const DESIGN_TALENT_TYPES = [
+  "ACTOR",
+  "COMMERCIAL_TALENT",
+  "MODEL",
+  "CONTENT_CREATOR",
+  "VOICE_OVER",
+] as const satisfies readonly TalentCategory[];
+export type DesignTalentType = (typeof DESIGN_TALENT_TYPES)[number];
+
+/** Which of the five each stored value reads as. */
+export const DESIGN_TALENT_TYPE_OF = {
+  ACTOR: "ACTOR",
+  COMMERCIAL_TALENT: "COMMERCIAL_TALENT",
+  FASHION_MODEL: "MODEL",
+  BEAUTY_MODEL: "MODEL",
+  FITNESS_MODEL: "MODEL",
+  PARTS_MODEL: "MODEL",
+  CONTENT_CREATOR: "CONTENT_CREATOR",
+  VOICE_OVER: "VOICE_OVER",
+  EXTRA: "ACTOR",
+  MODEL: "MODEL",
+} as const satisfies Record<TalentCategory, DesignTalentType>;
+
+/**
+ * The five-type reading of a stored value. Undefined for a value outside
+ * the canonical list (a legacy value a row might still hold).
+ */
+export function designTalentTypeOf(
+  category: string,
+): DesignTalentType | undefined {
+  return (DESIGN_TALENT_TYPE_OF as Record<string, DesignTalentType>)[category];
+}
+
+/** The five-type reading of stored values: deduped, in picker order. */
+export function designTalentTypes(
+  categories: readonly string[],
+): DesignTalentType[] {
+  const held = new Set(categories.map(designTalentTypeOf));
+  return DESIGN_TALENT_TYPES.filter((type) => held.has(type));
+}
+
+/** The modeling kinds held: the detail shown with Model, in picker order. */
+export function modelingKindsOf(
+  categories: readonly string[],
+): ModelingTalentCategory[] {
+  return MODELING_TALENT_CATEGORIES.filter((kind) => categories.includes(kind));
+}
+
+/**
+ * A talent's categories write, keeping a stored EXTRA the writer could not
+ * see: a build that shows the five sends ACTOR back for a talent stored as
+ * EXTRA, and the old answer stays (unseen) as long as Actor does. A write
+ * without ACTOR drops it with Actor. A write that names EXTRA (a build that
+ * knows the nine) is stored as sent.
+ */
+export function keepStoredExtra(
+  stored: readonly string[],
+  next: readonly TalentCategory[],
+): TalentCategory[] {
+  return stored.includes("EXTRA") &&
+    next.includes("ACTOR") &&
+    !next.includes("EXTRA")
+    ? [...next, "EXTRA"]
+    : [...next];
+}
 
 // Retired categories. Locked mapping (user decision 2026-08-02):
 // DANCER/SINGER → COMMERCIAL_TALENT, PRESENTER/PROMOTER → CONTENT_CREATOR;
@@ -1259,6 +1342,119 @@ export const EyeColorValues = [
   "BLACK",
 ] as const;
 export type EyeColor = (typeof EyeColorValues)[number];
+
+// --- Design profile fields (docs/ux-phase/B9-design-profile-fields.md) ------
+// Wire identifiers for the talent profile fields the new design shows. The
+// Prisma enums of the same names hold the same values. Labels live in the app.
+export const FacialHairValues = [
+  "NONE",
+  "STUBBLE",
+  "SHORT_BEARD",
+  "FULL_BEARD",
+  "MOUSTACHE",
+  "GOATEE",
+] as const;
+export type FacialHair = (typeof FacialHairValues)[number];
+
+export const WorkScheduleValues = [
+  "FLEXIBLE",
+  "WEEKDAYS",
+  "WEEKENDS",
+  "EVENINGS",
+] as const;
+export type WorkSchedule = (typeof WorkScheduleValues)[number];
+
+/** The design's Beginner / Intermediate / Advanced, one per profile tab. */
+export const ExperienceLevelValues = [
+  "BEGINNER",
+  "INTERMEDIATE",
+  "ADVANCED",
+] as const;
+export type ExperienceLevel = (typeof ExperienceLevelValues)[number];
+
+/**
+ * Actor (FILM_TV … COMEDY) and commercial (COMMERCIAL_ACTING … PRESENTING)
+ * specializations. A model's is the modeling kind, a voice talent's comes
+ * from the voice skills and a content creator's from contentTypes.
+ */
+export const TalentSpecializationValues = [
+  "FILM_TV",
+  "THEATRE",
+  "COMEDY",
+  "COMMERCIAL_ACTING",
+  "PRODUCT_DEMO",
+  "TESTIMONIAL",
+  "PRESENTING",
+] as const;
+export type TalentSpecialization = (typeof TalentSpecializationValues)[number];
+
+export const ActingGenreValues = [
+  "DRAMA",
+  "COMEDY",
+  "THRILLER",
+  "ACTION",
+  "ROMANCE",
+  "HORROR",
+  "HISTORICAL",
+  "FAMILY",
+] as const;
+export type ActingGenre = (typeof ActingGenreValues)[number];
+
+/** The kinds of part the talent wants (BACKGROUND: background / crowd work). */
+export const RolePreferenceValues = [
+  "LEAD",
+  "SUPPORTING",
+  "SPEAKING",
+  "NON_SPEAKING",
+  "BACKGROUND",
+] as const;
+export type RolePreference = (typeof RolePreferenceValues)[number];
+
+export const ModelingPreferenceValues = [
+  "ECOMMERCE",
+  "LOOKBOOK",
+  "STREETWEAR",
+  "FASHION_CAMPAIGN",
+  "EDITORIAL",
+] as const;
+export type ModelingPreference = (typeof ModelingPreferenceValues)[number];
+
+/**
+ * The brand categories plus RETAIL and HOSPITALITY. Its own list, so builds
+ * that read recentBrands (BrandCategoryValues) never meet a value they
+ * don't know.
+ */
+export const IndustryValues = [
+  "FOOD_DRINKS",
+  "TELECOM",
+  "BANKING",
+  "CARS",
+  "BEAUTY",
+  "FASHION",
+  "TECH",
+  "RETAIL",
+  "HOSPITALITY",
+  "OTHER",
+] as const;
+export type Industry = (typeof IndustryValues)[number];
+
+export const ContentTypeValues = [
+  "UGC",
+  "PRODUCT_PRESENTATION",
+  "LIFESTYLE",
+  "REVIEW",
+  "TUTORIAL",
+  "LIVE",
+] as const;
+export type ContentType = (typeof ContentTypeValues)[number];
+
+export const CreditBillingValues = [
+  "LEAD",
+  "SUPPORTING",
+  "FEATURED",
+  "BACKGROUND",
+] as const;
+export type CreditBilling = (typeof CreditBillingValues)[number];
 
 // UX phase B3a: body build (TalentProfile.build, a role criterion and a
 // search filter). New attribute: no stored value to map.
