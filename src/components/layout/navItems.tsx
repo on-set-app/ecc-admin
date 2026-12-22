@@ -5,6 +5,7 @@ import {
   AuditOutlined,
   BarChartOutlined,
   ControlOutlined,
+  CustomerServiceOutlined,
   FileSearchOutlined,
   FlagOutlined,
   GiftOutlined,
@@ -56,6 +57,12 @@ export const NAV_GROUPS: NavGroup[] = [
       queueItem(AdminQueueKeys.REPORTS, <FlagOutlined />),
       { href: ROUTES.TALENT_BLOCKS, label: 'Talent blocks', icon: <StopOutlined /> },
       queueItem(AdminQueueKeys.BOOKING_ATTENTION, <AlertOutlined />),
+      // UX phase B8: the support inbox. Not a queue: no SLA or priority.
+      {
+        href: ROUTES.SUPPORT_REQUESTS,
+        label: 'Support requests',
+        icon: <CustomerServiceOutlined />,
+      },
     ],
   },
   {

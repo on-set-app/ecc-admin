@@ -22,6 +22,7 @@ export const ROUTES = {
   REFERRALS: '/referrals',
   REFERRAL_SEAT_GRANTS: '/referrals/seat-grants',
   REFERRAL_SETTINGS: '/referrals/settings',
+  SUPPORT_REQUESTS: '/support-requests',
 } as const satisfies Record<string, string>;
 
 export const projectPath = (id: string): string => `${ROUTES.PROJECTS}/${encodeURIComponent(id)}`;
@@ -42,6 +43,12 @@ export const REPORT_LINK_PARAM = 'report';
  */
 export const reportPath = (id: string): string =>
   `${ROUTES.REPORTS}?${new URLSearchParams({ status: ALL_FILTER, [REPORT_LINK_PARAM]: id })}`;
+
+/** The support inbox's parameter naming one request to open. */
+export const SUPPORT_REQUEST_LINK_PARAM = 'request';
+/** One support request, opened in the inbox's drawer (read with GET /admin/support-requests/:id). */
+export const supportRequestPath = (id: string): string =>
+  `${ROUTES.SUPPORT_REQUESTS}?${new URLSearchParams({ [SUPPORT_REQUEST_LINK_PARAM]: id })}`;
 
 /** Subject types shared by the activity feed and the audit trail. */
 export const SubjectTypes = {
