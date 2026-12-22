@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { useQueuesQuery } from '@/api/metrics';
-import { findQueue, navBadge } from '@/lib/queues';
+import { findQueue, navBadge, openCountBadge } from '@/lib/queues';
 import { ROUTES } from '@/lib/routes';
 
 import styles from './AppShell.module.css';
@@ -57,7 +57,11 @@ export function Sidebar({ collapsed, onCollapse }: SidebarProps) {
                       active={isActiveNav(item.href, pathname)}
                       collapsed={collapsed}
                       badge={
-                        item.queue ? navBadge(findQueue(queues.data?.queues, item.queue)) : null
+                        item.queue
+                          ? navBadge(findQueue(queues.data?.queues, item.queue))
+                          : item.openCount
+                            ? openCountBadge(queues.data?.[item.openCount])
+                            : null
                       }
                     />
                   </li>

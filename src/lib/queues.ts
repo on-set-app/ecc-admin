@@ -66,6 +66,16 @@ export function navBadge(queue: AdminQueue | undefined): NavBadge | null {
   return null;
 }
 
+/**
+ * Sidebar count for something that is not a queue (UX phase B8: open support
+ * requests): a neutral open count, or nothing when there is none or the API
+ * predates it.
+ */
+export function openCountBadge(open: number | undefined): NavBadge | null {
+  if (!open || open <= 0) return null;
+  return { value: open, tone: 'neutral', label: `${open} open` };
+}
+
 /** "2 overdue · 1 at risk", "1 at risk", "Within SLA" or "Clear". */
 export function queueStatusLine(queue: Pick<AdminQueue, 'open' | 'overdue' | 'atRisk'>): string {
   if (queue.open === 0) return 'Clear';

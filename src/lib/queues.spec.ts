@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { AdminQueue, AdminQueueKey } from '@/shared';
 
-import { navBadge, orderQueues, queueStatusLine, summarizeNeedsYou } from './queues';
+import {
+  navBadge,
+  openCountBadge,
+  orderQueues,
+  queueStatusLine,
+  summarizeNeedsYou,
+} from './queues';
 
 const queue = (key: AdminQueueKey, open: number, overdue = 0, atRisk = 0): AdminQueue => ({
   key,
@@ -35,6 +41,17 @@ describe('navBadge', () => {
   it('is hidden for an empty or unknown queue', () => {
     expect(navBadge(queue('verifications', 0))).toBeNull();
     expect(navBadge(undefined)).toBeNull();
+  });
+});
+
+describe('openCountBadge', () => {
+  it('shows a neutral open count, never tally: there is no SLA to be overdue on', () => {
+    expect(openCountBadge(3)).toEqual({ value: 3, tone: 'neutral', label: '3 open' });
+  });
+
+  it('is hidden when nothing is open or the API sends no count', () => {
+    expect(openCountBadge(0)).toBeNull();
+    expect(openCountBadge(undefined)).toBeNull();
   });
 });
 
