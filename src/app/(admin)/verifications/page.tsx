@@ -167,6 +167,11 @@ function VerificationsQueue() {
                 summary={v.profile.verificationSummary}
               />
             )}
+            {v.profile?.guardianManaged && (
+              <Tag color="purple" className="!me-0 self-start" data-testid="guardian-managed-tag">
+                Guardian-managed
+              </Tag>
+            )}
           </Space>
         );
       },
@@ -516,6 +521,14 @@ function DiditNotice({ verification }: { verification: AdminVerificationView }) 
   );
 }
 
+/**
+ * UX phase B7: on a guardian-managed child's profile the ID under review is
+ * the guardian's, while the profile's name, photo and date of birth are the
+ * child's.
+ */
+const GUARDIAN_MANAGED_COPY =
+  "The ID under review is the guardian's: compare it with the guardian's name. The date of birth above is the child's. Approving it approves the guardian's consent.";
+
 /** Who the document should match: the profile's name, photo and DOB. */
 function ApplicantProfile({ verification }: { verification: AdminVerificationView }) {
   const profile = verification.profile;
@@ -525,17 +538,30 @@ function ApplicantProfile({ verification }: { verification: AdminVerificationVie
     );
   }
   return (
-    <Space align="start" size="middle" data-testid="applicant-profile">
-      <Avatar shape="square" size={72} src={profile.photoUrl ?? undefined}>
-        {profile.displayName.charAt(0)}
-      </Avatar>
-      <Space orientation="vertical" size={0}>
-        <Typography.Text strong>{profile.displayName}</Typography.Text>
-        {profile.kind === 'TALENT' && (
-          <Typography.Text type="secondary">Born {formatCalendarDate(profile.dob)}</Typography.Text>
-        )}
-        <Link href={`/users/${verification.applicant.userId}`}>Open profile</Link>
+    <Space orientation="vertical" size="middle" className="w-full">
+      <Space align="start" size="middle" data-testid="applicant-profile">
+        <Avatar shape="square" size={72} src={profile.photoUrl ?? undefined}>
+          {profile.displayName.charAt(0)}
+        </Avatar>
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>{profile.displayName}</Typography.Text>
+          {profile.kind === 'TALENT' && (
+            <Typography.Text type="secondary">
+              Born {formatCalendarDate(profile.dob)}
+            </Typography.Text>
+          )}
+          <Link href={`/users/${verification.applicant.userId}`}>Open profile</Link>
+        </Space>
       </Space>
+      {profile.guardianManaged && (
+        <Alert
+          type="info"
+          showIcon
+          title={`Guardian-managed minor · Guardian: ${profile.guardianName ?? '—'}`}
+          description={GUARDIAN_MANAGED_COPY}
+          data-testid="guardian-managed"
+        />
+      )}
     </Space>
   );
 }

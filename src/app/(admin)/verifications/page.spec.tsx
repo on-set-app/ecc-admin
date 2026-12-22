@@ -87,6 +87,16 @@ const MONA: AdminVerificationProfile = {
   jobTitle: null,
 };
 
+// UX phase B7: a child's profile managed by the account holder, whose own ID is under review.
+const LAYLA: AdminVerificationProfile = {
+  ...MONA,
+  id: 'tp-layla',
+  displayName: 'Layla Hassan',
+  dob: '2016-03-04',
+  guardianManaged: true,
+  guardianName: 'Hoda Hassan',
+};
+
 const talent = (n: number): AdminVerificationProfile => ({
   ...MONA,
   id: `tp-${n}`,
@@ -378,6 +388,29 @@ describe('/verifications', () => {
 
     drawer = await openRow('Mona Adel');
     expect(within(drawer).getByText(/by Didit$/)).toBeInTheDocument();
+  });
+
+  it("says when the ID under review is a guardian's, for a child's profile (UX phase B7)", async () => {
+    queues = { PENDING: [...QUEUE, verification('v-layla-id', 'u-hoda', LAYLA)] };
+    renderPage();
+    await screen.findByText('Layla Hassan');
+
+    const layla = bodyRows().find((tr) => within(tr).queryByText('Layla Hassan'))!;
+    expect(within(layla).getByTestId('guardian-managed-tag')).toHaveTextContent('Guardian-managed');
+    const mona = bodyRows().find((tr) => within(tr).queryByText('Mona Adel'))!;
+    expect(within(mona).queryByTestId('guardian-managed-tag')).toBeNull();
+
+    const drawer = await openRow('Layla Hassan');
+    const notice = within(drawer).getByTestId('guardian-managed');
+    expect(notice).toHaveTextContent('Guardian-managed minor · Guardian: Hoda Hassan');
+    expect(notice).toHaveTextContent("The ID under review is the guardian's");
+    expect(within(drawer).getByText('Born 4 Mar 2016')).toBeInTheDocument();
+  });
+
+  it('shows no guardian notice on an adult talent', async () => {
+    renderPage();
+    const drawer = await openRow('Mona Adel');
+    expect(within(drawer).queryByTestId('guardian-managed')).toBeNull();
   });
 
   it('approves a personal ID without a reference number', async () => {
